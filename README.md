@@ -1,4 +1,4 @@
-# 👀 WebWatch
+# 👀 Web Monitoring
 
 Tiene d'occhio delle pagine web e manda un messaggio su **Telegram** quando cambiano.
 Gratis, senza database e senza password: servono solo GitHub e Telegram.

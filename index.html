@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WebWatch</title>
+<title>Web Monitoring</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='22' fill='%232f6fde'/></svg>">
 <style>
   :root { --bg:#fafaf8; --ink:#1c1c1a; --muted:#7a776f; --line:#e9e7e1; --accent:#2f6fde; --ok:#3aa76d; --err:#d64545;
@@ -18,7 +18,6 @@
   header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
   h1 { font-size:18px; font-weight:600; margin:0; letter-spacing:-.01em; }
   .tg { display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; font-size:13px; }
-  .tg:hover { color:var(--accent); }
   .tg svg { width:16px; height:16px; }
   .item { border-top:1px solid var(--line); }
   .row { display:flex; gap:12px; align-items:baseline; padding:14px 2px; cursor:pointer; }
@@ -29,9 +28,7 @@
   .sub { font-size:12.5px; color:var(--muted); }
   .sub.new { color:var(--accent); } .sub.err { color:var(--err); }
   .open-link { color:var(--muted); font-size:13px; text-decoration:none; padding:0 4px; }
-  .open-link:hover { color:var(--accent); }
   .del { color:var(--muted); background:none; border:0; font:inherit; font-size:13px; cursor:pointer; padding:0 4px; opacity:.55; }
-  .del:hover { color:var(--err); opacity:1; }
   .hist { display:none; padding:0 2px 16px 21px; }
   .item.open .hist { display:block; }
   .ch { margin-bottom:12px; }
@@ -46,9 +43,15 @@
   form input:focus { border-color:var(--accent); }
   form button { font:inherit; font-size:14px; border:1px solid var(--line); background:transparent; color:var(--ink);
                 border-radius:8px; padding:0 14px; cursor:pointer; }
-  form button:hover { border-color:var(--accent); color:var(--accent); }
   .hint { font-size:12.5px; color:var(--muted); margin:0 0 22px; min-height:19px; }
   .hint.err { color:var(--err); }
+  @media (hover: hover) {
+    .tg:hover { color:var(--accent); }
+    .open-link:hover { color:var(--accent); }
+    .del:hover { color:var(--err); opacity:1; }
+    form button:hover { border-color:var(--accent); color:var(--accent); }
+  }
+  .del.confirm { color:var(--err); opacity:1; font-size:12.5px; }
   footer { border-top:1px solid var(--line); padding-top:14px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   footer a { color:inherit; }
   code { font-size:12px; }
@@ -57,7 +60,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>WebWatch</h1>
+    <h1>Web Monitoring</h1>
     <a class="tg" id="tg" href="#" target="_blank" rel="noopener" style="display:none">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l-4 4l6 6l4-16l-18 7l4 2l2 6l3-4"/></svg>
       Notifiche
@@ -126,6 +129,13 @@ async function load() {
   }).join("");
   list.querySelectorAll(".del").forEach(b => b.addEventListener("click", e => {
     e.stopPropagation();
+    if (!b.classList.contains("confirm")) {
+      list.querySelectorAll(".del.confirm").forEach(x => { x.classList.remove("confirm"); x.textContent = "✕"; });
+      b.classList.add("confirm"); b.textContent = "Togliere?";
+      clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("confirm"); b.textContent = "✕"; }, 4000);
+      return;
+    }
+    clearTimeout(b._t); b.classList.remove("confirm"); b.textContent = "✕";
     sendToBot("/remove " + b.dataset.url);
     const hint = document.getElementById("hint");
     hint.innerHTML = `Premi Invia su Telegram per toglierla.`;
