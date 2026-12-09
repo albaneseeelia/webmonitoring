@@ -67,7 +67,7 @@
     <input id="url" type="text" inputmode="url" placeholder="Incolla il link di una pagina" required>
     <button type="submit">Aggiungi</button>
   </form>
-  <p class="hint" id="hint">Si apre Telegram con il messaggio pronto per il bot: premi Invia.</p>
+  <p class="hint" id="hint">Poi premi Invia su Telegram.</p>
   <div id="list"></div>
   <footer>
     <span id="meta">Caricamento…</span>
@@ -128,7 +128,7 @@ async function load() {
     e.stopPropagation();
     sendToBot("/remove " + b.dataset.url);
     const hint = document.getElementById("hint");
-    hint.innerHTML = `Su Telegram premi Invia per togliere <b>${esc(b.dataset.name)}</b>. Sparirà da qui entro qualche minuto.`;
+    hint.innerHTML = `Premi Invia su Telegram per toglierla.`;
     hint.className = "hint";
   }));
   list.querySelectorAll(".row").forEach(r => r.addEventListener("click", () => toggle(r.parentElement)));
@@ -150,7 +150,7 @@ document.getElementById("add").addEventListener("submit", e => {
   try { if (!new URL(link).hostname.includes(".")) throw 0; } catch { hint.textContent = "Questo non sembra un link valido."; hint.className = "hint err"; return; }
   const msg = "/add " + link;
   sendToBot(msg);
-  hint.innerHTML = `Su Telegram premi Invia. La pagina comparirà qui entro qualche minuto.`;
+  hint.innerHTML = `Premi Invia su Telegram. Comparirà qui a breve.`;
   hint.className = "hint"; input.value = "";
 });
 document.getElementById("url").addEventListener("input", () => {
