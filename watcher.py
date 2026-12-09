@@ -435,6 +435,7 @@ def main():
     state.setdefault("chats", [])
     state.setdefault("errors", {})
     status = load_json(STATUS_FILE, {})
+    status_before = json.dumps(status, sort_keys=True)  # per capire se qualcosa è cambiato
     old_entries = {e["id"]: e for e in status.get("sites", [])}
 
     sites = load_sites()
@@ -472,7 +473,7 @@ def main():
     save_json(STATE_FILE, state)
     new_status = {"updated": now() if full else status.get("updated"), "bot": state.get("bot", ""),
                   "repo": REPO, "subscribers": len(state["chats"]), "sites": entries}
-    if new_status != status:
+    if json.dumps(new_status, sort_keys=True) != status_before:
         save_json(STATUS_FILE, new_status)
 
 
