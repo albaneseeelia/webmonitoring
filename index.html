@@ -112,7 +112,9 @@ async function load() {
   if (!st) { meta.textContent = "Nessun controllo ancora."; return; }
   botName = st.bot ? "@" + st.bot : "";
   if (st.bot) { const t = document.getElementById("tg"); t.href = "https://t.me/" + st.bot; t.style.display = ""; }
-  meta.innerHTML = "Controllato " + ago(st.updated) + (repo ? ` · <a href="https://github.com/${repo}/actions/workflows/watch.yml" target="_blank" rel="noopener">controlla ora</a>` : "");
+  meta.innerHTML = "Controllato " + ago(st.updated) + (st.bot ? ` · <a href="#" id="checkNow">controlla ora</a>` : "");
+  const cn = document.getElementById("checkNow");
+  if (cn) cn.addEventListener("click", e => { e.preventDefault(); sendToBot("/check"); setHint("Premi Invia su Telegram per controllare subito."); });
   const sites = (st.sites || []).sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
   const list = document.getElementById("list");
   if (!sites.length) { list.innerHTML = '<div class="item"><div class="row"><span class="none">Nessuna pagina. Scrivi al bot <code>/add https://…</code></span></div></div>'; return; }

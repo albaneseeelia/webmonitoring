@@ -1,14 +1,18 @@
 name: Controllo pagine
 
+# Come funziona: ogni esecuzione resta attiva ~5 ore e mezza. Ogni minuto legge i comandi
+# del bot Telegram; ogni 30 minuti controlla le pagine. Alla fine avvia da sola
+# l'esecuzione successiva, così non dipende dal timer di GitHub (poco affidabile).
+# Il timer qui sotto resta solo come riserva, per far ripartire la catena se si interrompe.
+
 on:
   schedule:
-    - cron: "*/5 * * * *"   # ogni 5 minuti (GitHub a volte ritarda di qualche minuto)
-  workflow_dispatch:          # pulsante "Run workflow" per un controllo immediato
-  push:
-    paths: ["sites.yml"]      # controllo immediato quando modifichi l'elenco a mano
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: webwatch
@@ -17,7 +21,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -28,23 +32,31 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Browser (solo se qualche sito ha js true)
-        run: |
-          if grep -Eq '^\s*js:\s*true' sites.yml; then
-            pip install playwright && python -m playwright install --with-deps chromium
-          fi
+      - name: Browser (per i siti con js true)
+        run: pip install playwright && python -m playwright install --with-deps chromium
 
-      - name: Controlla le pagine
-        run: python watcher.py
+      - name: Controlla (ogni minuto i comandi, ogni 30 minuti le pagine)
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-
-      - name: Salva i risultati
+          CHECK_EVERY_MIN: "30"
         run: |
           git config user.name "webwatch-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A data sites.yml
-          git diff --cached --quiet && exit 0
-          git commit -q -m "Controllo $(date -u +'%d/%m %H:%M') UTC"
-          git pull -q --rebase --autostash || git rebase --abort
-          git push -q
+          end=$((SECONDS + 330 * 60))
+          while [ $SECONDS -lt $end ]; do
+            git pull -q --rebase --autostash || git rebase --abort || true
+            python watcher.py || echo "::warning::controllo non riuscito, riprovo tra un minuto"
+            git add -A data sites.yml
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Controllo $(date -u +'%d/%m %H:%M') UTC"
+              git pull -q --rebase --autostash || git rebase --abort || true
+              git push -q || echo "::warning::salvataggio non riuscito, riprovo al giro dopo"
+            fi
+            sleep 60
+          done
+
+      - name: Avvia l'esecuzione successiva
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run watch.yml --ref main -R "$GITHUB_REPOSITORY"

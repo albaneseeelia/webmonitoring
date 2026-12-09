@@ -141,19 +141,21 @@ HELP = (
     "/add <i>link</i> <i>nome</i> — aggiungi una pagina da controllare\n"
     "/list — elenco delle pagine\n"
     "/remove <i>numero</i> — smetti di controllare una pagina\n"
+    "/check — controlla subito tutte le pagine\n"
     "/stop — non ricevere più notifiche in questa chat\n"
     "/start — ricevi le notifiche in questa chat\n"
     "/help — mostra questa legenda\n\n"
     "<i>Esempio:</i> /add https://www.sito.it/pagina Nome della pagina\n"
-    "<i>I comandi vengono letti al controllo successivo: la risposta arriva entro qualche minuto.</i>"
+    "<i>Le pagine vengono controllate ogni 30 minuti; i comandi ricevono risposta entro un minuto.</i>"
 )
 
 
-MENU_VERSION = 1
+MENU_VERSION = 2
 MENU = [
     {"command": "add", "description": "Aggiungi una pagina: /add link nome"},
     {"command": "list", "description": "Elenco delle pagine controllate"},
     {"command": "remove", "description": "Togli una pagina: /remove numero"},
+    {"command": "check", "description": "Controlla subito tutte le pagine"},
     {"command": "help", "description": "Mostra la legenda dei comandi"},
     {"command": "start", "description": "Ricevi le notifiche in questa chat"},
     {"command": "stop", "description": "Smetti di ricevere le notifiche"},
@@ -202,6 +204,9 @@ def handle_commands(state, sites):
             if chat in state["chats"]:
                 state["chats"].remove(chat)
             send(chat, "🔕 Ok, niente più notifiche qui. Scrivi /start per riattivarle.")
+        elif cmd == "/check":
+            state["force_check"] = True
+            send(chat, "🔄 Controllo tutte le pagine adesso.")
         elif cmd == "/help":
             send(chat, HELP)
         elif cmd == "/list":
@@ -223,7 +228,7 @@ def handle_commands(state, sites):
             sites_changed = True
             if chat not in state["chats"]:
                 state["chats"].append(chat)
-            send(chat, f"✅ Aggiunta: <b>{escape(sites[-1]['name'])}</b>\nLa controllo subito e poi ogni pochi minuti.")
+            send(chat, f"✅ Aggiunta: <b>{escape(sites[-1]['name'])}</b>\nLa controllo subito e poi ogni 30 minuti.")
         elif cmd == "/remove":
             target = None
             if arg.isdigit() and 1 <= int(arg) <= len(sites):
@@ -399,7 +404,18 @@ def check(site, state, entry):
 
 # ---------------------------------------------------------------- main
 
+CHECK_EVERY_MIN = int(os.environ.get("CHECK_EVERY_MIN", "30"))
+
+
+def minutes_since(iso):
+    if not iso:
+        return 10**6
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(iso)).total_seconds() / 60
+
+
 def main():
+    """Ogni chiamata legge i comandi del bot. Le pagine vengono controllate solo ogni
+    CHECK_EVERY_MIN minuti (o subito, con /check o se una pagina è appena stata aggiunta)."""
     state = load_json(STATE_FILE, {})
     state.setdefault("chats", [])
     state.setdefault("errors", {})
@@ -410,11 +426,13 @@ def main():
     if handle_commands(state, sites):
         save_sites(sites)
 
+    full = state.pop("force_check", False) or minutes_since(status.get("updated")) >= CHECK_EVERY_MIN - 1
     entries = []
     for site in sites:
         entry = old_entries.get(site["id"], {"id": site["id"], "changes": 0})
         entry.update(name=site["name"], url=site["url"])
-        check(site, state, entry)
+        if full or site["id"] not in old_entries:
+            check(site, state, entry)
         entries.append(entry)
 
     # pulizia delle pagine tolte dall'elenco
@@ -437,8 +455,10 @@ def main():
             state["bot"] = me["result"]["username"]
 
     save_json(STATE_FILE, state)
-    save_json(STATUS_FILE, {"updated": now(), "bot": state.get("bot", ""), "repo": REPO,
-                            "subscribers": len(state["chats"]), "sites": entries})
+    new_status = {"updated": now() if full else status.get("updated"), "bot": state.get("bot", ""),
+                  "repo": REPO, "subscribers": len(state["chats"]), "sites": entries}
+    if new_status != status:
+        save_json(STATUS_FILE, new_status)
 
 
 if __name__ == "__main__":

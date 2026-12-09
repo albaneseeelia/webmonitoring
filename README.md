@@ -3,7 +3,7 @@
 Tiene d'occhio delle pagine web e manda un messaggio su **Telegram** quando cambiano.
 Gratis, senza database e senza password: servono solo GitHub e Telegram.
 
-- Il controllo gira su **GitHub Actions** ogni ~5 minuti.
+- Il controllo gira su **GitHub Actions**: pagine ogni 30 minuti, comandi del bot ogni minuto.
 - Il testo delle sezioni a scomparsa ("apri/chiudi") è incluso, e un nuovo PDF allegato conta come cambiamento.
 - Un **pannello web pubblico** (GitHub Pages) mostra le pagine e lo storico dei cambiamenti.
 - Chiunque scriva **/start** al bot riceve le notifiche, anche in un gruppo.
