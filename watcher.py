@@ -319,7 +319,14 @@ def extract_lines(html, site):
 
 
 def fetch_lines(site):
-    html = render_with_browser(site["url"]) if site.get("js") else download(site["url"])
+    html = None
+    if site.get("js"):
+        try:
+            html = render_with_browser(site["url"])
+        except Exception as e:  # browser non disponibile: lettura semplice
+            print(f"[browser] {site['name']}: {e} — uso la lettura semplice")
+    if html is None:
+        html = download(site["url"])
     return extract_lines(html, site)
 
 
