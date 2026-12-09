@@ -1,0 +1,50 @@
+name: Controllo pagine
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # ogni 5 minuti (GitHub a volte ritarda di qualche minuto)
+  workflow_dispatch:          # pulsante "Run workflow" per un controllo immediato
+  push:
+    paths: ["sites.yml"]      # controllo immediato quando modifichi l'elenco a mano
+
+permissions:
+  contents: write
+
+concurrency:
+  group: webwatch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Browser (solo se qualche sito ha js true)
+        run: |
+          if grep -Eq '^\s*js:\s*true' sites.yml; then
+            pip install playwright && python -m playwright install --with-deps chromium
+          fi
+
+      - name: Controlla le pagine
+        run: python watcher.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+
+      - name: Salva i risultati
+        run: |
+          git config user.name "webwatch-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data sites.yml
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Controllo $(date -u +'%d/%m %H:%M') UTC"
+          git pull -q --rebase --autostash || git rebase --abort
+          git push -q

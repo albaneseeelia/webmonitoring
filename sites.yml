@@ -1,0 +1,10 @@
+# Pagine da tenere d'occhio.
+# Il modo più comodo per aggiungerne una è scrivere al bot Telegram:  /add https://indirizzo  Nome
+# Puoi anche modificare questo file a mano. Per ogni pagina:
+#   url:      l'indirizzo (obbligatorio)
+#   name:     un nome leggibile
+#   selector: (facoltativo) controlla solo una parte della pagina, es. "#content" o ".bandi"
+#   ignore:   (facoltativo) righe da ignorare, es. ["Ultimo aggiornamento", "visite"]
+#   js: true  (facoltativo) solo per siti che caricano il contenuto con JavaScript
+
+sites: []

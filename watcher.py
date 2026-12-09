@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""WebWatch — controlla le pagine elencate in sites.yml e avvisa su Telegram quando cambiano.
+
+Gira su GitHub Actions ogni pochi minuti. Non serve nessun database: le "foto" delle pagine
+vengono salvate nella cartella data/ del repository stesso.
+"""
+import difflib
+import hashlib
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+from html import escape
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlparse
+
+import requests
+import yaml
+from bs4 import BeautifulSoup, NavigableString
+
+ROOT = Path(__file__).resolve().parent
+SITES_FILE = ROOT / "sites.yml"
+DATA = ROOT / "data"
+SNAP_DIR = DATA / "snapshots"
+HIST_DIR = DATA / "history"
+STATUS_FILE = DATA / "status.json"
+STATE_FILE = DATA / "state.json"
+
+TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
+REPO = os.environ.get("GITHUB_REPOSITORY", "")  # es. "mario/webwatch"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+MAX_HISTORY = 30          # quanti cambiamenti tenere per sito
+ERRORS_BEFORE_ALERT = 3   # avvisa solo se il sito non risponde per 3 controlli di fila
+MAX_LINES_IN_MSG = 10
+
+BLOCK_TAGS = ["p", "div", "section", "article", "header", "footer", "main", "aside", "nav",
+              "li", "ul", "ol", "dl", "dt", "dd", "tr", "td", "th", "table", "thead", "tbody",
+              "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "form", "fieldset",
+              "details", "summary", "figure", "figcaption", "label", "option", "hr"]
+DOC_EXT = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods", ".zip", ".rtf", ".p7m", ".ppt", ".pptx")
+
+SITES_HEADER = """\
+# Pagine da tenere d'occhio.
+# Il modo più comodo per aggiungerne una è scrivere al bot Telegram:  /add https://indirizzo  Nome
+# Puoi anche modificare questo file a mano. Per ogni pagina:
+#   url:      l'indirizzo (obbligatorio)
+#   name:     un nome leggibile
+#   selector: (facoltativo) controlla solo una parte della pagina, es. "#content" o ".bandi"
+#   ignore:   (facoltativo) righe da ignorare, es. ["Ultimo aggiornamento", "visite"]
+#   js: true  (facoltativo) solo per siti che caricano il contenuto con JavaScript
+"""
+
+
+# ---------------------------------------------------------------- utilità
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def load_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def save_json(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def site_id(url):
+    return hashlib.sha1(url.strip().encode()).hexdigest()[:10]
+
+
+def dashboard_url():
+    if "/" not in REPO:
+        return ""
+    owner, name = REPO.split("/", 1)
+    return f"https://{owner.lower()}.github.io/{name}/"
+
+
+def load_sites():
+    if not SITES_FILE.exists():
+        return []
+    raw = yaml.safe_load(SITES_FILE.read_text(encoding="utf-8")) or {}
+    out = []
+    for s in raw.get("sites") or []:
+        if isinstance(s, str):
+            s = {"url": s}
+        if not isinstance(s, dict) or not s.get("url"):
+            continue
+        s["url"] = str(s["url"]).strip()
+        s.setdefault("name", urlparse(s["url"]).netloc or s["url"])
+        s["id"] = site_id(s["url"])
+        out.append(s)
+    return out
+
+
+def save_sites(sites):
+    clean = [{k: v for k, v in s.items() if k != "id"} for s in sites]
+    body = yaml.safe_dump({"sites": clean}, allow_unicode=True, sort_keys=False, width=200)
+    SITES_FILE.write_text(SITES_HEADER + "\n" + body, encoding="utf-8")
+
+
+# ---------------------------------------------------------------- Telegram
+
+def tg(method, **params):
+    if not TOKEN:
+        return None
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{TOKEN}/{method}", json=params, timeout=30)
+        return r.json()
+    except Exception as e:  # rete instabile: non deve bloccare i controlli
+        print(f"[telegram] {method} fallito: {e}", file=sys.stderr)
+        return None
+
+
+def send(chat_id, text):
+    if len(text) > 4000:
+        text = text[:3990] + "\n…"
+    return tg("sendMessage", chat_id=chat_id, text=text, parse_mode="HTML",
+              disable_web_page_preview=True)
+
+
+def broadcast(state, text):
+    if not TOKEN:
+        print("[notifica]", re.sub(r"<[^>]+>", "", text))
+        return
+    for chat in list(state["chats"]):
+        res = send(chat, text)
+        # 403 = il bot è stato bloccato o tolto dal gruppo: smetto di scrivere lì
+        if res and not res.get("ok") and res.get("error_code") == 403:
+            state["chats"].remove(chat)
+
+
+HELP = (
+    "<b>Comandi</b>\n"
+    "/add <i>link</i> <i>nome</i> — aggiungi una pagina da controllare\n"
+    "/list — elenco delle pagine\n"
+    "/remove <i>numero</i> — smetti di controllare una pagina\n"
+    "/stop — non ricevere più notifiche in questa chat\n"
+    "/start — ricevi le notifiche in questa chat"
+)
+
+
+def handle_commands(state, sites):
+    """Legge i messaggi arrivati al bot dall'ultimo controllo ed esegue i comandi."""
+    res = tg("getUpdates", offset=state.get("offset", 0), timeout=0,
+             allowed_updates=["message", "channel_post"])
+    if not res or not res.get("ok"):
+        return False
+    sites_changed = False
+    for upd in res.get("result", []):
+        state["offset"] = upd["update_id"] + 1
+        msg = upd.get("message") or upd.get("channel_post")
+        if not msg or not msg.get("text", "").startswith("/"):
+            continue
+        chat = msg["chat"]["id"]
+        cmd, _, arg = msg["text"].strip().partition(" ")
+        cmd = cmd.split("@")[0].lower()
+        arg = arg.strip()
+
+        if cmd == "/start":
+            if chat not in state["chats"]:
+                state["chats"].append(chat)
+            link = dashboard_url()
+            send(chat, "👋 Ciao! Da ora ricevi qui un avviso ogni volta che una delle pagine cambia.\n"
+                       + (f"\n📋 Pannello: {link}\n" if link else "") + "\n" + HELP)
+        elif cmd == "/stop":
+            if chat in state["chats"]:
+                state["chats"].remove(chat)
+            send(chat, "🔕 Ok, niente più notifiche qui. Scrivi /start per riattivarle.")
+        elif cmd == "/help":
+            send(chat, HELP)
+        elif cmd == "/list":
+            if not sites:
+                send(chat, "Nessuna pagina monitorata. Aggiungine una con /add <i>link</i>")
+            else:
+                rows = [f"{i}. <a href=\"{escape(s['url'])}\">{escape(s['name'])}</a>"
+                        for i, s in enumerate(sites, 1)]
+                send(chat, "<b>Pagine monitorate</b>\n" + "\n".join(rows))
+        elif cmd == "/add":
+            url, _, name = arg.partition(" ")
+            if not re.match(r"^https?://\S+\.\S+", url):
+                send(chat, "Scrivi così: /add https://indirizzo-della-pagina Nome facoltativo")
+                continue
+            if any(s["url"] == url for s in sites):
+                send(chat, "Questa pagina è già in elenco 👍")
+                continue
+            sites.append({"url": url, "name": name.strip() or urlparse(url).netloc, "id": site_id(url)})
+            sites_changed = True
+            if chat not in state["chats"]:
+                state["chats"].append(chat)
+            send(chat, f"✅ Aggiunta: <b>{escape(sites[-1]['name'])}</b>\nLa controllo subito e poi ogni pochi minuti.")
+        elif cmd == "/remove":
+            target = None
+            if arg.isdigit() and 1 <= int(arg) <= len(sites):
+                target = sites[int(arg) - 1]
+            else:
+                target = next((s for s in sites if s["url"] == arg), None)
+            if not target:
+                send(chat, "Non trovo quella pagina. Usa /list per vedere i numeri, poi /remove <i>numero</i>")
+                continue
+            sites.remove(target)
+            sites_changed = True
+            send(chat, f"🗑 Non controllo più <b>{escape(target['name'])}</b>")
+    return sites_changed
+
+
+# ---------------------------------------------------------------- lettura pagine
+
+def render_with_browser(url):
+    """Per i siti che costruiscono la pagina con JavaScript: apre un vero browser e
+    apre tutte le sezioni a scomparsa prima di leggere il contenuto."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(user_agent=UA, locale="it-IT")
+        page.goto(url, wait_until="networkidle", timeout=60_000)
+        page.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
+        for el in page.query_selector_all(
+                'button[aria-expanded="false"], [role="button"][aria-expanded="false"], '
+                '.accordion-button.collapsed, [data-bs-toggle="collapse"].collapsed, '
+                '[data-toggle="collapse"].collapsed')[:150]:
+            try:
+                el.click(timeout=1500)
+            except Exception:
+                pass
+        page.wait_for_timeout(1500)
+        html = page.content()
+        browser.close()
+        return html
+
+
+def download(url):
+    r = requests.get(url, timeout=45, headers={
+        "User-Agent": UA, "Accept-Language": "it-IT,it;q=0.9,en;q=0.8",
+        "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+    r.raise_for_status()
+    if not r.encoding or r.encoding.lower() == "iso-8859-1":
+        r.encoding = r.apparent_encoding
+    return r.text
+
+
+def extract_lines(html, site):
+    """Trasforma la pagina in righe di testo. Le sezioni a scomparsa ("apri/chiudi") sono
+    comprese: il loro testo è già nella pagina, solo nascosto alla vista."""
+    soup = BeautifulSoup(html, "html.parser")
+    for t in soup(["script", "style", "noscript", "svg", "iframe", "template", "head"]):
+        t.decompose()
+    for br in soup.find_all("br"):
+        br.replace_with(NavigableString("\n"))
+    for t in soup.find_all(BLOCK_TAGS):
+        t.insert_before(NavigableString("\n"))
+        t.insert_after(NavigableString("\n"))
+
+    if site.get("selector"):
+        parts = soup.select(site["selector"])
+        if not parts:
+            raise ValueError(f"la parte indicata ({site['selector']}) non c'è più nella pagina")
+    else:
+        parts = [soup.body or soup]
+
+    lines = []
+    for part in parts:
+        for line in part.get_text().splitlines():
+            line = re.sub(r"\s+", " ", line).strip()
+            if line:
+                lines.append(line)
+        # allegati (bandi, graduatorie…): un PDF nuovo conta come cambiamento
+        for a in part.find_all("a", href=True):
+            href = urljoin(site["url"], a["href"])
+            path = urlparse(href).path
+            if path.lower().endswith(DOC_EXT):
+                lines.append(f"📎 {unquote(path.rsplit('/', 1)[-1])}")
+
+    ignore = [re.compile(x, re.I) for x in (site.get("ignore") or [])]
+    lines = [l for l in lines if not any(rx.search(l) for rx in ignore)]
+    if not lines:
+        raise ValueError("la pagina è vuota")
+    return lines
+
+
+def fetch_lines(site):
+    html = render_with_browser(site["url"]) if site.get("js") else download(site["url"])
+    return extract_lines(html, site)
+
+
+# ---------------------------------------------------------------- confronto
+
+def compare(old, new):
+    added, removed = [], []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if op in ("replace", "delete"):
+            removed += old[i1:i2]
+        if op in ("replace", "insert"):
+            added += new[j1:j2]
+    return added, removed
+
+
+def bullet_list(lines):
+    out = [f"• {escape(l[:220] + ('…' if len(l) > 220 else ''))}" for l in lines[:MAX_LINES_IN_MSG]]
+    if len(lines) > MAX_LINES_IN_MSG:
+        out.append(f"<i>…e altre {len(lines) - MAX_LINES_IN_MSG} righe</i>")
+    return "\n".join(out)
+
+
+def change_message(site, added, removed):
+    link = dashboard_url()
+    head = (f"🔔 <b>{escape(site['name'])}</b> è cambiata\n"
+            f"<a href=\"{escape(site['url'])}\">Apri la pagina</a>"
+            + (f" · <a href=\"{link}#{site['id']}\">Dettagli</a>" if link else ""))
+    body = []
+    if added:
+        body.append("➕ <b>Aggiunto</b>\n" + bullet_list(added))
+    if removed:
+        body.append("➖ <b>Tolto</b>\n" + bullet_list(removed))
+    if not body:
+        body.append("Cambiato l'ordine dei contenuti.")
+    return head + "\n\n" + "\n\n".join(body)
+
+
+def check(site, state, entry):
+    sid = site["id"]
+    snap = SNAP_DIR / f"{sid}.txt"
+    entry["last_check"] = now()
+    try:
+        lines = fetch_lines(site)
+    except Exception as e:
+        err = re.sub(r"\s+", " ", str(e))[:300] or e.__class__.__name__
+        n = state["errors"].get(sid, 0) + 1
+        state["errors"][sid] = n
+        entry.update(ok=False, error=err)
+        print(f"[errore] {site['name']}: {err}")
+        if n == ERRORS_BEFORE_ALERT:
+            broadcast(state, f"⚠️ Non riesco a leggere <b>{escape(site['name'])}</b> da {n} controlli.\n"
+                             f"<i>{escape(err)}</i>")
+        return
+    if state["errors"].pop(sid, 0) >= ERRORS_BEFORE_ALERT:
+        broadcast(state, f"✅ <b>{escape(site['name'])}</b> è di nuovo raggiungibile.")
+    entry.update(ok=True, error=None)
+
+    SNAP_DIR.mkdir(parents=True, exist_ok=True)
+    if not snap.exists():
+        snap.write_text("\n".join(lines), encoding="utf-8")
+        entry["first_seen"] = now()
+        print(f"[nuovo] {site['name']}: {len(lines)} righe salvate")
+        broadcast(state, f"👀 Inizio a tenere d'occhio <b>{escape(site['name'])}</b>. "
+                         "Ti scrivo appena cambia qualcosa.")
+        return
+
+    old = snap.read_text(encoding="utf-8").splitlines()
+    if old == lines:
+        print(f"[uguale] {site['name']}")
+        return
+    added, removed = compare(old, lines)
+    snap.write_text("\n".join(lines), encoding="utf-8")
+    hist_file = HIST_DIR / f"{sid}.json"
+    hist = load_json(hist_file, [])
+    hist.insert(0, {"time": now(), "added": added[:200], "removed": removed[:200]})
+    save_json(hist_file, hist[:MAX_HISTORY])
+    entry["last_change"] = now()
+    entry["changes"] = entry.get("changes", 0) + 1
+    print(f"[CAMBIATO] {site['name']}: +{len(added)} -{len(removed)}")
+    broadcast(state, change_message(site, added, removed))
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    state = load_json(STATE_FILE, {})
+    state.setdefault("chats", [])
+    state.setdefault("errors", {})
+    status = load_json(STATUS_FILE, {})
+    old_entries = {e["id"]: e for e in status.get("sites", [])}
+
+    sites = load_sites()
+    if handle_commands(state, sites):
+        save_sites(sites)
+
+    entries = []
+    for site in sites:
+        entry = old_entries.get(site["id"], {"id": site["id"], "changes": 0})
+        entry.update(name=site["name"], url=site["url"])
+        check(site, state, entry)
+        entries.append(entry)
+
+    # pulizia delle pagine tolte dall'elenco
+    alive = {s["id"] for s in sites}
+    for folder in (SNAP_DIR, HIST_DIR):
+        for f in folder.glob("*") if folder.exists() else []:
+            if f.stem not in alive:
+                f.unlink()
+    state["errors"] = {k: v for k, v in state["errors"].items() if k in alive}
+
+    if TOKEN and not state.get("bot"):
+        me = tg("getMe")
+        if me and me.get("ok"):
+            state["bot"] = me["result"]["username"]
+
+    save_json(STATE_FILE, state)
+    save_json(STATUS_FILE, {"updated": now(), "bot": state.get("bot", ""), "repo": REPO,
+                            "subscribers": len(state["chats"]), "sites": entries})
+
+
+if __name__ == "__main__":
+    main()
