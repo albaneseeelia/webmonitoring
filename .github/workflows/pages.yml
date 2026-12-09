@@ -2,7 +2,7 @@ name: Pubblica pannello
 
 on:
   push:
-    paths: ["index.html", ".github/workflows/pages.yml"]
+    paths: ["index.html", "manifest.json", "*.png", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir _site && cp index.html _site/
+      - run: mkdir _site && cp index.html manifest.json *.png _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

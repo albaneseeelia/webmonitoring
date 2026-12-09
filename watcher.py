@@ -167,6 +167,10 @@ def page_title(url):
     try:
         t = BeautifulSoup(download(url), "html.parser").title
         title = re.sub(r"\s+", " ", t.get_text()).strip() if t else ""
+        # nome breve: "Bandi e Avvisi — Università di Ferrara" -> "Bandi e Avvisi"
+        short = re.split(r"\s+[—–|·-]\s+", title)[0].strip()
+        if len(short) >= 3:
+            title = short
         if title:
             return title[:90]
     except Exception:
@@ -383,6 +387,7 @@ def check(site, state, entry):
     if state["errors"].pop(sid, 0) >= ERRORS_BEFORE_ALERT:
         broadcast(state, f"✅ <b>{escape(site['name'])}</b> è di nuovo raggiungibile.")
     entry.update(ok=True, error=None)
+    entry.setdefault("first_seen", now())
 
     SNAP_DIR.mkdir(parents=True, exist_ok=True)
     if not snap.exists():
@@ -404,6 +409,9 @@ def check(site, state, entry):
     hist.insert(0, {"time": now(), "added": added[:200], "removed": removed[:200]})
     save_json(hist_file, hist[:MAX_HISTORY])
     entry["last_change"] = now()
+    first = ("+ " + added[0]) if added else ("− " + removed[0]) if removed else "Cambiato l'ordine dei contenuti"
+    entry["preview"] = first[:160]
+    entry["more"] = max(len(added) + len(removed) - 1, 0)
     entry["changes"] = entry.get("changes", 0) + 1
     print(f"[CAMBIATO] {site['name']}: +{len(added)} -{len(removed)}")
     broadcast(state, change_message(site, added, removed))

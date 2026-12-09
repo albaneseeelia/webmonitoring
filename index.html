@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Web Monitoring</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='22' fill='%232f6fde'/></svg>">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Monitoring">
+<meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
 <style>
   :root { --bg:#fafaf8; --ink:#1c1c1a; --muted:#7a776f; --line:#e9e7e1; --accent:#2f6fde; --ok:#3aa76d; --err:#d64545;
           --add:#e8f5ed; --add-ink:#1d6b41; --rem:#fbeaea; --rem-ink:#9b2f2f; }
@@ -25,10 +30,10 @@
   .dot.new { background:var(--accent); } .dot.err { background:var(--err); }
   .txt { flex:1; min-width:0; }
   .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .sub { font-size:12.5px; color:var(--muted); }
+  .sub { color:var(--muted); }
   .sub.new { color:var(--accent); } .sub.err { color:var(--err); }
   .open-link { color:var(--muted); font-size:13px; text-decoration:none; padding:0 4px; }
-  .del { color:var(--muted); background:none; border:0; font:inherit; font-size:13px; cursor:pointer; padding:0 4px; opacity:.55; }
+  .del { color:var(--muted); background:none; border:0; font:inherit; font-size:13px; cursor:pointer; padding:0 4px; }
   .hist { display:none; padding:0 2px 16px 21px; }
   .item.open .hist { display:block; }
   .ch { margin-bottom:12px; }
@@ -43,9 +48,17 @@
   form input:focus { border-color:var(--accent); }
   form button { font:inherit; font-size:14px; border:1px solid var(--line); background:transparent; color:var(--ink);
                 border-radius:8px; padding:0 14px; cursor:pointer; }
-  .hint { font-size:12.5px; color:var(--muted); margin:0 0 22px; min-height:19px; }
+  .hint { font-size:12.5px; color:var(--muted); margin:4px 0 10px; min-height:19px; }
+  .badge { font-size:11px; padding:1px 7px; border-radius:99px; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); margin-left:6px; vertical-align:1px; }
+  .domain { font-size:12px; color:var(--muted); }
+  .prev { font-size:12.5px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .prev.a { color:var(--add-ink); } .prev.r { color:var(--rem-ink); }
+  .more { font-size:12px; color:var(--muted); }
+  .open-link, .del { opacity:.45; }
   .hint.err { color:var(--err); }
   @media (hover: hover) {
+    .row .open-link, .row .del { opacity:0; transition:opacity .15s; }
+    .row:hover .open-link, .row:hover .del, .row .del.confirm { opacity:1; }
     .tg:hover { color:var(--accent); }
     .open-link:hover { color:var(--accent); }
     .del:hover { color:var(--err); opacity:1; }
@@ -67,10 +80,10 @@
     </a>
   </header>
   <form id="add" autocomplete="off">
-    <input id="url" type="text" inputmode="url" placeholder="Incolla il link di una pagina" required>
-    <button type="submit">Aggiungi</button>
+    <input id="url" type="text" inputmode="url" placeholder="Incolla un link" required>
+    <button type="submit">Aggiungi ↗</button>
   </form>
-  <p class="hint" id="hint">Poi premi Invia su Telegram.</p>
+  <p class="hint" id="hint"></p>
   <div id="list"></div>
   <footer>
     <span id="meta">Caricamento…</span>
@@ -121,10 +134,16 @@ async function load() {
   list.innerHTML = sites.map(s => {
     const fresh = s.last_change && Date.now() - new Date(s.last_change) < 864e5;
     const cls = !s.ok ? "err" : fresh ? "new" : "";
-    const sub = !s.ok ? "Non raggiungibile" : s.last_change ? "Cambiata " + ago(s.last_change) : "Nessun cambiamento";
+    let domain = ""; try { domain = new URL(s.url).hostname.replace(/^www\./, ""); } catch {}
+    const since = s.first_seen ? " dal " + new Date(s.first_seen).toLocaleDateString("it-IT", {day:"numeric", month:"short"}) : "";
+    const sub = !s.ok ? "non raggiungibile" : s.last_change ? ago(s.last_change) : "nessun cambiamento" + since;
+    const prev = s.ok && s.last_change && s.preview
+      ? `<div class="prev ${s.preview.startsWith("−") ? "r" : "a"}">${esc(s.preview)}</div>` + (s.more > 0 ? `<div class="more">e altre ${s.more} modifiche</div>` : "")
+      : "";
     return `<div class="item" id="${s.id}"><div class="row">
       <span class="dot ${cls}"></span>
-      <div class="txt"><div class="name">${esc(s.name)}</div><div class="sub ${cls}">${esc(sub)}</div></div>
+      <div class="txt"><div class="name">${esc(s.name)}${fresh && s.ok ? '<span class="badge">nuovo</span>' : ""}</div>
+        <div class="domain">${esc(domain)} · <span class="sub ${cls === "err" ? "err" : ""}">${esc(sub)}</span></div>${prev}</div>
       <a class="open-link" href="${esc(s.url)}" target="_blank" rel="noopener" title="Apri la pagina" onclick="event.stopPropagation()">↗</a>
       <button class="del" title="Smetti di controllare" data-url="${esc(s.url)}" data-name="${esc(s.name)}">✕</button>
     </div><div class="hist"></div></div>`;
@@ -146,7 +165,7 @@ async function load() {
   if (t && !t.classList.contains("open")) { toggle(t); t.scrollIntoView({behavior:"smooth"}); }
 }
 let botName = "";
-const DEFAULT_HINT = "Poi premi Invia su Telegram.";
+const DEFAULT_HINT = "";
 let hintTimer;
 function setHint(html, isErr) {
   const h = document.getElementById("hint");
