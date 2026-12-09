@@ -44,15 +44,17 @@ jobs:
         run: |
           git config user.name "webwatch-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_TERMINAL_PROMPT=0
           end=$((SECONDS + 330 * 60))
           while [ $SECONDS -lt $end ]; do
-            git pull -q --rebase --autostash || git rebase --abort || true
-            python watcher.py || echo "::warning::controllo non riuscito, riprovo tra un minuto"
+            echo "--- giro $(date -u +%H:%M:%S)"
+            timeout 60 git pull -q --rebase --autostash || { git rebase --abort 2>/dev/null; echo "::warning::aggiornamento non riuscito"; }
+            timeout 600 python -u watcher.py || echo "::warning::controllo non riuscito, riprovo tra un minuto"
             git add -A data sites.yml
             if ! git diff --cached --quiet; then
               git commit -q -m "Controllo $(date -u +'%d/%m %H:%M') UTC"
-              git pull -q --rebase --autostash || git rebase --abort || true
-              git push -q || echo "::warning::salvataggio non riuscito, riprovo al giro dopo"
+              timeout 60 git pull -q --rebase --autostash || git rebase --abort 2>/dev/null
+              timeout 60 git push -q && echo "salvato" || echo "::warning::salvataggio non riuscito, riprovo al giro dopo"
             fi
             sleep 60
           done
