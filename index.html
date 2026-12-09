@@ -30,6 +30,8 @@
   .sub.new { color:var(--accent); } .sub.err { color:var(--err); }
   .open-link { color:var(--muted); font-size:13px; text-decoration:none; padding:0 4px; }
   .open-link:hover { color:var(--accent); }
+  .del { color:var(--muted); background:none; border:0; font:inherit; font-size:13px; cursor:pointer; padding:0 4px; opacity:.55; }
+  .del:hover { color:var(--err); opacity:1; }
   .hist { display:none; padding:0 2px 16px 21px; }
   .item.open .hist { display:block; }
   .ch { margin-bottom:12px; }
@@ -119,13 +121,27 @@ async function load() {
       <span class="dot ${cls}"></span>
       <div class="txt"><div class="name">${esc(s.name)}</div><div class="sub ${cls}">${esc(sub)}</div></div>
       <a class="open-link" href="${esc(s.url)}" target="_blank" rel="noopener" title="Apri la pagina" onclick="event.stopPropagation()">↗</a>
+      <button class="del" title="Smetti di controllare" data-url="${esc(s.url)}" data-name="${esc(s.name)}">✕</button>
     </div><div class="hist"></div></div>`;
   }).join("");
+  list.querySelectorAll(".del").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    sendToBot("/remove " + b.dataset.url);
+    const hint = document.getElementById("hint");
+    hint.innerHTML = `Su Telegram premi Invia per togliere <b>${esc(b.dataset.name)}</b>. Sparirà da qui entro qualche minuto.`;
+    hint.className = "hint";
+  }));
   list.querySelectorAll(".row").forEach(r => r.addEventListener("click", () => toggle(r.parentElement)));
   const t = document.getElementById(location.hash.slice(1));
   if (t && !t.classList.contains("open")) { toggle(t); t.scrollIntoView({behavior:"smooth"}); }
 }
 let botName = "";
+function sendToBot(msg) {
+  const target = botName
+    ? "https://t.me/" + botName.slice(1) + "?text=" + encodeURIComponent(msg)
+    : "https://t.me/share/url?url=" + encodeURIComponent(msg);
+  window.open(target, "_blank", "noopener");
+}
 document.getElementById("add").addEventListener("submit", e => {
   e.preventDefault();
   const input = document.getElementById("url"), hint = document.getElementById("hint");
@@ -133,10 +149,7 @@ document.getElementById("add").addEventListener("submit", e => {
   if (link && !/^https?:\/\//i.test(link)) link = "https://" + link;
   try { if (!new URL(link).hostname.includes(".")) throw 0; } catch { hint.textContent = "Questo non sembra un link valido."; hint.className = "hint err"; return; }
   const msg = "/add " + link;
-  const target = botName
-    ? "https://t.me/" + botName.slice(1) + "?text=" + encodeURIComponent(msg)
-    : "https://t.me/share/url?url=" + encodeURIComponent(msg);
-  window.open(target, "_blank", "noopener");
+  sendToBot(msg);
   hint.innerHTML = `Su Telegram premi Invia. La pagina comparirà qui entro qualche minuto.`;
   hint.className = "hint"; input.value = "";
 });
