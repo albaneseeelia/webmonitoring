@@ -142,8 +142,22 @@ HELP = (
     "/list — elenco delle pagine\n"
     "/remove <i>numero</i> — smetti di controllare una pagina\n"
     "/stop — non ricevere più notifiche in questa chat\n"
-    "/start — ricevi le notifiche in questa chat"
+    "/start — ricevi le notifiche in questa chat\n"
+    "/help — mostra questa legenda\n\n"
+    "<i>Esempio:</i> /add https://www.sito.it/pagina Nome della pagina\n"
+    "<i>I comandi vengono letti al controllo successivo: la risposta arriva entro qualche minuto.</i>"
 )
+
+
+MENU_VERSION = 1
+MENU = [
+    {"command": "add", "description": "Aggiungi una pagina: /add link nome"},
+    {"command": "list", "description": "Elenco delle pagine controllate"},
+    {"command": "remove", "description": "Togli una pagina: /remove numero"},
+    {"command": "help", "description": "Mostra la legenda dei comandi"},
+    {"command": "start", "description": "Ricevi le notifiche in questa chat"},
+    {"command": "stop", "description": "Smetti di ricevere le notifiche"},
+]
 
 
 def handle_commands(state, sites):
@@ -395,6 +409,12 @@ def main():
             if f.stem not in alive:
                 f.unlink()
     state["errors"] = {k: v for k, v in state["errors"].items() if k in alive}
+
+    # menu comandi di Telegram (pulsante "Menu" e lista che appare scrivendo "/")
+    if TOKEN and state.get("menu_version") != MENU_VERSION:
+        res = tg("setMyCommands", commands=MENU)
+        if res and res.get("ok"):
+            state["menu_version"] = MENU_VERSION
 
     if TOKEN and not state.get("bot"):
         me = tg("getMe")
