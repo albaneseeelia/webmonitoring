@@ -10,3 +10,4 @@
 sites:
 - url: https://www.unife.it/it/corsi/formazione-insegnanti/iscriversi/percorsi-di-abilitazione-insegnanti-30-60-36-cfu/bandi-avvisi-abilitazione-insegnanti
   name: UniFe – Bandi e Avvisi abilitazione insegnanti
+  js: true
