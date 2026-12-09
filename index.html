@@ -137,15 +137,21 @@ async function load() {
     }
     clearTimeout(b._t); b.classList.remove("confirm"); b.textContent = "✕";
     sendToBot("/remove " + b.dataset.url);
-    const hint = document.getElementById("hint");
-    hint.innerHTML = `Premi Invia su Telegram per toglierla.`;
-    hint.className = "hint";
+    setHint("Premi Invia su Telegram per toglierla.");
   }));
   list.querySelectorAll(".row").forEach(r => r.addEventListener("click", () => toggle(r.parentElement)));
   const t = document.getElementById(location.hash.slice(1));
   if (t && !t.classList.contains("open")) { toggle(t); t.scrollIntoView({behavior:"smooth"}); }
 }
 let botName = "";
+const DEFAULT_HINT = "Poi premi Invia su Telegram.";
+let hintTimer;
+function setHint(html, isErr) {
+  const h = document.getElementById("hint");
+  h.innerHTML = html; h.className = isErr ? "hint err" : "hint";
+  clearTimeout(hintTimer);
+  if (html !== DEFAULT_HINT) hintTimer = setTimeout(() => setHint(DEFAULT_HINT), 6000);
+}
 function sendToBot(msg) {
   const target = botName
     ? "https://t.me/" + botName.slice(1) + "?text=" + encodeURIComponent(msg)
@@ -157,14 +163,13 @@ document.getElementById("add").addEventListener("submit", e => {
   const input = document.getElementById("url"), hint = document.getElementById("hint");
   let link = input.value.trim();
   if (link && !/^https?:\/\//i.test(link)) link = "https://" + link;
-  try { if (!new URL(link).hostname.includes(".")) throw 0; } catch { hint.textContent = "Questo non sembra un link valido."; hint.className = "hint err"; return; }
+  try { if (!new URL(link).hostname.includes(".")) throw 0; } catch { setHint("Questo non sembra un link valido.", true); return; }
   const msg = "/add " + link;
   sendToBot(msg);
-  hint.innerHTML = `Premi Invia su Telegram. Comparirà qui a breve.`;
-  hint.className = "hint"; input.value = "";
+  setHint("Premi Invia su Telegram. Comparirà qui a breve."); input.value = "";
 });
 document.getElementById("url").addEventListener("input", () => {
-  const h = document.getElementById("hint"); if (h.classList.contains("err")) { h.textContent = ""; h.className = "hint"; }
+  if (document.getElementById("hint").classList.contains("err")) setHint(DEFAULT_HINT);
 });
 load();
 setInterval(() => { if (!document.querySelector(".item.open")) load(); }, 300000);
