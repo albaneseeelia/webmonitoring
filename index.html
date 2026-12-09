@@ -38,6 +38,15 @@
   .ln.a { background:var(--add); color:var(--add-ink); }
   .ln.r { background:var(--rem); color:var(--rem-ink); text-decoration:line-through; text-decoration-thickness:1px; }
   .none { font-size:13px; color:var(--muted); }
+  form { display:flex; gap:8px; margin-bottom:6px; }
+  form input { flex:1; min-width:0; font:inherit; font-size:14px; color:var(--ink); background:transparent;
+               border:1px solid var(--line); border-radius:8px; padding:9px 12px; outline:none; }
+  form input:focus { border-color:var(--accent); }
+  form button { font:inherit; font-size:14px; border:1px solid var(--line); background:transparent; color:var(--ink);
+                border-radius:8px; padding:0 14px; cursor:pointer; }
+  form button:hover { border-color:var(--accent); color:var(--accent); }
+  .hint { font-size:12.5px; color:var(--muted); margin:0 0 22px; min-height:19px; }
+  .hint.err { color:var(--err); }
   footer { border-top:1px solid var(--line); padding-top:14px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   footer a { color:inherit; }
   code { font-size:12px; }
@@ -52,10 +61,14 @@
       Notifiche
     </a>
   </header>
+  <form id="add" autocomplete="off">
+    <input id="url" type="text" inputmode="url" placeholder="Incolla il link di una pagina" required>
+    <button type="submit">Aggiungi</button>
+  </form>
+  <p class="hint" id="hint">Si apre Telegram con il messaggio pronto per il bot: premi Invia.</p>
   <div id="list"></div>
   <footer>
     <span id="meta">Caricamento…</span>
-    <span>Aggiungi pagine dal bot con <code>/add</code></span>
   </footer>
 </div>
 <script>
@@ -92,6 +105,7 @@ async function load() {
   const st = await get("status.json");
   const meta = document.getElementById("meta");
   if (!st) { meta.textContent = "Nessun controllo ancora."; return; }
+  botName = st.bot ? "@" + st.bot : "";
   if (st.bot) { const t = document.getElementById("tg"); t.href = "https://t.me/" + st.bot; t.style.display = ""; }
   meta.innerHTML = "Controllato " + ago(st.updated) + (repo ? ` · <a href="https://github.com/${repo}/actions/workflows/watch.yml" target="_blank" rel="noopener">controlla ora</a>` : "");
   const sites = (st.sites || []).sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
@@ -111,6 +125,24 @@ async function load() {
   const t = document.getElementById(location.hash.slice(1));
   if (t && !t.classList.contains("open")) { toggle(t); t.scrollIntoView({behavior:"smooth"}); }
 }
+let botName = "";
+document.getElementById("add").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = document.getElementById("url"), hint = document.getElementById("hint");
+  let link = input.value.trim();
+  if (link && !/^https?:\/\//i.test(link)) link = "https://" + link;
+  try { if (!new URL(link).hostname.includes(".")) throw 0; } catch { hint.textContent = "Questo non sembra un link valido."; hint.className = "hint err"; return; }
+  const msg = "/add " + link;
+  const target = botName
+    ? "https://t.me/" + botName.slice(1) + "?text=" + encodeURIComponent(msg)
+    : "https://t.me/share/url?url=" + encodeURIComponent(msg);
+  window.open(target, "_blank", "noopener");
+  hint.innerHTML = `Su Telegram premi Invia. La pagina comparirà qui entro qualche minuto.`;
+  hint.className = "hint"; input.value = "";
+});
+document.getElementById("url").addEventListener("input", () => {
+  const h = document.getElementById("hint"); if (h.classList.contains("err")) { h.textContent = ""; h.className = "hint"; }
+});
 load();
 setInterval(() => { if (!document.querySelector(".item.open")) load(); }, 300000);
 </script>

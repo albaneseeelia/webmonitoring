@@ -160,6 +160,18 @@ MENU = [
 ]
 
 
+def page_title(url):
+    """Nome automatico: il titolo della pagina, altrimenti il nome del sito."""
+    try:
+        t = BeautifulSoup(download(url), "html.parser").title
+        title = re.sub(r"\s+", " ", t.get_text()).strip() if t else ""
+        if title:
+            return title[:90]
+    except Exception:
+        pass
+    return urlparse(url).netloc
+
+
 def handle_commands(state, sites):
     """Legge i messaggi arrivati al bot dall'ultimo controllo ed esegue i comandi."""
     res = tg("getUpdates", offset=state.get("offset", 0), timeout=0,
@@ -170,10 +182,13 @@ def handle_commands(state, sites):
     for upd in res.get("result", []):
         state["offset"] = upd["update_id"] + 1
         msg = upd.get("message") or upd.get("channel_post")
-        if not msg or not msg.get("text", "").startswith("/"):
+        text = (msg or {}).get("text", "").strip()
+        if not text.startswith("/") and re.match(r"^https?://", text):
+            text = "/add " + text   # basta incollare un link
+        if not text.startswith("/"):
             continue
         chat = msg["chat"]["id"]
-        cmd, _, arg = msg["text"].strip().partition(" ")
+        cmd, _, arg = text.partition(" ")
         cmd = cmd.split("@")[0].lower()
         arg = arg.strip()
 
@@ -204,7 +219,7 @@ def handle_commands(state, sites):
             if any(s["url"] == url for s in sites):
                 send(chat, "Questa pagina è già in elenco 👍")
                 continue
-            sites.append({"url": url, "name": name.strip() or urlparse(url).netloc, "id": site_id(url)})
+            sites.append({"url": url, "name": name.strip() or page_title(url), "id": site_id(url)})
             sites_changed = True
             if chat not in state["chats"]:
                 state["chats"].append(chat)
