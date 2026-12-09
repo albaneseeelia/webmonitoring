@@ -4,155 +4,115 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebWatch</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👀</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='22' fill='%232f6fde'/></svg>">
 <style>
-  :root {
-    --bg: #f6f5f1; --card: #fff; --ink: #1d1d1b; --muted: #6f6c64; --line: #e6e3db;
-    --accent: #2f6fde; --ok: #1f9d55; --warn: #d97706; --err: #d64545;
-    --add-bg: #e9f7ef; --add-ink: #146c3c; --rem-bg: #fdecec; --rem-ink: #a12d2d;
-  }
+  :root { --bg:#fafaf8; --ink:#1c1c1a; --muted:#7a776f; --line:#e9e7e1; --accent:#2f6fde; --ok:#3aa76d; --err:#d64545;
+          --add:#e8f5ed; --add-ink:#1d6b41; --rem:#fbeaea; --rem-ink:#9b2f2f; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #141413; --card: #1e1e1c; --ink: #ecebe6; --muted: #a09d94; --line: #2f2e2b;
-      --accent: #6c9cf0; --add-bg: #14301f; --add-ink: #8fdcaa; --rem-bg: #3a1a1a; --rem-ink: #f2a3a3;
-    }
+    :root { --bg:#151514; --ink:#ebeae5; --muted:#9a978f; --line:#2a2a27; --accent:#6c9cf0;
+            --add:#16301f; --add-ink:#8fd6a8; --rem:#371b1b; --rem-ink:#eea3a3; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 18px 60px; }
-  header h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
-  header p { margin: 4px 0 0; color: var(--muted); }
-  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0 18px; }
-  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px;
-         background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; font-size: 15px; }
-  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
-  .meta { color: var(--muted); font-size: 14px; margin-left: auto; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; overflow: hidden; }
-  .row { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; cursor: pointer; }
-  .row:hover { background: color-mix(in srgb, var(--line) 30%, transparent); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 8px; flex: none; background: var(--ok); }
-  .dot.err { background: var(--err); } .dot.new { background: var(--accent); }
-  .info { flex: 1; min-width: 0; }
-  .name { font-weight: 650; }
-  .url { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .url a { color: inherit; }
-  .stats { font-size: 13px; color: var(--muted); margin-top: 4px; }
-  .stats b { color: var(--ink); font-weight: 600; }
-  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--add-bg); color: var(--add-ink); white-space: nowrap; }
-  .badge.err { background: var(--rem-bg); color: var(--rem-ink); }
-  .hist { border-top: 1px solid var(--line); padding: 6px 18px 16px; display: none; }
-  .card.open .hist { display: block; }
-  .change { margin-top: 14px; }
-  .change h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
-  .ln { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 10px; border-radius: 6px;
-        margin: 2px 0; white-space: pre-wrap; word-break: break-word; }
-  .ln.a { background: var(--add-bg); color: var(--add-ink); }
-  .ln.r { background: var(--rem-bg); color: var(--rem-ink); text-decoration: line-through; text-decoration-thickness: 1px; }
-  .empty { color: var(--muted); font-size: 14px; padding-top: 10px; }
-  .howto { margin-top: 30px; padding: 18px; border-radius: 14px; border: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
-  .howto code { background: var(--card); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; color: var(--ink); }
-  .howto b { color: var(--ink); }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:560px; margin:0 auto; padding:40px 20px 48px; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  h1 { font-size:18px; font-weight:600; margin:0; letter-spacing:-.01em; }
+  .tg { display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; font-size:13px; }
+  .tg:hover { color:var(--accent); }
+  .tg svg { width:16px; height:16px; }
+  .item { border-top:1px solid var(--line); }
+  .row { display:flex; gap:12px; align-items:baseline; padding:14px 2px; cursor:pointer; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--ok); flex:none; transform:translateY(-1px); }
+  .dot.new { background:var(--accent); } .dot.err { background:var(--err); }
+  .txt { flex:1; min-width:0; }
+  .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub { font-size:12.5px; color:var(--muted); }
+  .sub.new { color:var(--accent); } .sub.err { color:var(--err); }
+  .open-link { color:var(--muted); font-size:13px; text-decoration:none; padding:0 4px; }
+  .open-link:hover { color:var(--accent); }
+  .hist { display:none; padding:0 2px 16px 21px; }
+  .item.open .hist { display:block; }
+  .ch { margin-bottom:12px; }
+  .ch .when { font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .ln { font-size:13px; padding:3px 8px; border-radius:6px; margin:2px 0; word-break:break-word; }
+  .ln.a { background:var(--add); color:var(--add-ink); }
+  .ln.r { background:var(--rem); color:var(--rem-ink); text-decoration:line-through; text-decoration-thickness:1px; }
+  .none { font-size:13px; color:var(--muted); }
+  footer { border-top:1px solid var(--line); padding-top:14px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  footer a { color:inherit; }
+  code { font-size:12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>👀 WebWatch</h1>
-    <p>Pagine tenute d'occhio, con avviso su Telegram a ogni cambiamento.</p>
+    <h1>WebWatch</h1>
+    <a class="tg" id="tg" href="#" target="_blank" rel="noopener" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l-4 4l6 6l4-16l-18 7l4 2l2 6l3-4"/></svg>
+      Notifiche
+    </a>
   </header>
-  <div class="bar">
-    <a class="btn" id="tgBtn" href="#" style="display:none">✈️ Ricevi le notifiche su Telegram</a>
-    <a class="btn ghost" id="runBtn" href="#" target="_blank" rel="noopener" style="display:none" title="Serve l'accesso a GitHub del proprietario">↻ Controlla ora</a>
-    <span class="meta" id="meta">Caricamento…</span>
-  </div>
   <div id="list"></div>
-  <div class="howto">
-    <b>Come si usa</b><br>
-    Apri il bot su Telegram e premi <b>Avvia</b> per ricevere gli avvisi (funziona anche in un gruppo).<br>
-    Per aggiungere una pagina scrivi al bot <code>/add https://indirizzo Nome</code>,
-    per l'elenco <code>/list</code>, per toglierne una <code>/remove 2</code>.
-    I comandi vengono eseguiti al controllo successivo (entro qualche minuto).
-  </div>
+  <footer>
+    <span id="meta">Caricamento…</span>
+    <span>Aggiungi pagine dal bot con <code>/add</code></span>
+  </footer>
 </div>
 <script>
-const host = location.hostname;
-let base = "data/";
-let repoPath = "";
-if (host.endsWith(".github.io")) {
-  const owner = host.split(".")[0];
-  const repo = location.pathname.split("/").filter(Boolean)[0];
-  repoPath = owner + "/" + repo;
-  base = `https://raw.githubusercontent.com/${repoPath}/main/data/`;
+let base = "data/", repo = "";
+if (location.hostname.endsWith(".github.io")) {
+  repo = location.hostname.split(".")[0] + "/" + location.pathname.split("/").filter(Boolean)[0];
+  base = `https://raw.githubusercontent.com/${repo}/main/data/`;
 }
-const get = (f) => fetch(base + f + "?t=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.json() : null).catch(() => null);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-
+const get = f => fetch(base + f + "?t=" + Date.now(), {cache:"no-store"}).then(r => r.ok ? r.json() : null).catch(() => null);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function ago(iso) {
-  if (!iso) return "mai";
   const s = (Date.now() - new Date(iso)) / 1000;
-  if (s < 60) return "adesso";
-  if (s < 3600) return Math.round(s / 60) + " min fa";
-  if (s < 86400) return Math.round(s / 3600) + (Math.round(s / 3600) === 1 ? " ora fa" : " ore fa");
-  const d = Math.round(s / 86400);
-  if (d < 8) return d + (d === 1 ? " giorno fa" : " giorni fa");
-  return new Date(iso).toLocaleDateString("it-IT", {day: "numeric", month: "short", year: "numeric"});
+  if (s < 90) return "adesso";
+  if (s < 3600) return Math.round(s/60) + " min fa";
+  if (s < 86400) { const h = Math.round(s/3600); return h + (h === 1 ? " ora fa" : " ore fa"); }
+  const d = Math.round(s/86400);
+  return d < 8 ? d + (d === 1 ? " giorno fa" : " giorni fa") : new Date(iso).toLocaleDateString("it-IT", {day:"numeric", month:"short"});
 }
-const when = (iso) => new Date(iso).toLocaleString("it-IT", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+const when = iso => new Date(iso).toLocaleString("it-IT", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
 
-async function toggle(card, id) {
-  card.classList.toggle("open");
-  const box = card.querySelector(".hist");
-  if (!card.classList.contains("open") || box.dataset.loaded) return;
-  box.dataset.loaded = 1;
-  box.innerHTML = '<div class="empty">Caricamento…</div>';
-  const hist = await get("history/" + id + ".json");
-  if (!hist || !hist.length) { box.innerHTML = '<div class="empty">Nessun cambiamento da quando la controllo.</div>'; return; }
-  box.innerHTML = hist.map(h => `
-    <div class="change"><h4>${esc(when(h.time))}</h4>
-      ${h.added.map(l => `<div class="ln a">+ ${esc(l)}</div>`).join("")}
-      ${h.removed.map(l => `<div class="ln r">− ${esc(l)}</div>`).join("")}
-      ${!h.added.length && !h.removed.length ? '<div class="empty">Cambiato l\'ordine dei contenuti.</div>' : ""}
-    </div>`).join("");
+async function toggle(item) {
+  item.classList.toggle("open");
+  const box = item.querySelector(".hist");
+  if (!item.classList.contains("open") || box.dataset.done) return;
+  box.dataset.done = 1;
+  const h = await get("history/" + item.id + ".json");
+  box.innerHTML = !h || !h.length ? '<div class="none">Nessun cambiamento finora.</div>' : h.map(c => `
+    <div class="ch"><div class="when">${esc(when(c.time))}</div>
+    ${c.added.map(l => `<div class="ln a">${esc(l)}</div>`).join("")}
+    ${c.removed.map(l => `<div class="ln r">${esc(l)}</div>`).join("")}</div>`).join("");
 }
 
 async function load() {
   const st = await get("status.json");
+  const meta = document.getElementById("meta");
+  if (!st) { meta.textContent = "Nessun controllo ancora."; return; }
+  if (st.bot) { const t = document.getElementById("tg"); t.href = "https://t.me/" + st.bot; t.style.display = ""; }
+  meta.innerHTML = "Controllato " + ago(st.updated) + (repo ? ` · <a href="https://github.com/${repo}/actions/workflows/watch.yml" target="_blank" rel="noopener">controlla ora</a>` : "");
+  const sites = (st.sites || []).sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
   const list = document.getElementById("list");
-  if (!st) { document.getElementById("meta").textContent = "Il primo controllo non è ancora stato fatto."; return; }
-  if (st.bot) { const b = document.getElementById("tgBtn"); b.href = "https://t.me/" + st.bot; b.style.display = ""; }
-  if (repoPath) { const r = document.getElementById("runBtn"); r.href = `https://github.com/${repoPath}/actions/workflows/watch.yml`; r.style.display = ""; }
-  document.getElementById("meta").textContent = "Ultimo controllo: " + ago(st.updated);
-  const sites = st.sites || [];
-  if (!sites.length) { list.innerHTML = '<div class="card"><div class="row"><div class="info empty">Nessuna pagina ancora. Scrivi al bot <b>/add https://…</b></div></div></div>'; return; }
-  sites.sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
+  if (!sites.length) { list.innerHTML = '<div class="item"><div class="row"><span class="none">Nessuna pagina. Scrivi al bot <code>/add https://…</code></span></div></div>'; return; }
   list.innerHTML = sites.map(s => {
-    const fresh = s.last_change && (Date.now() - new Date(s.last_change)) < 86400e3;
-    const dot = !s.ok ? "err" : fresh ? "new" : "";
-    const badge = !s.ok ? `<span class="badge err" title="${esc(s.error)}">non raggiungibile</span>`
-                : fresh ? `<span class="badge">cambiata</span>` : "";
-    let domain = s.url; try { domain = new URL(s.url).hostname.replace(/^www\./, ""); } catch {}
-    return `<div class="card" id="${s.id}">
-      <div class="row" data-id="${s.id}">
-        <span class="dot ${dot}"></span>
-        <div class="info">
-          <div class="name">${esc(s.name)}</div>
-          <div class="url"><a href="${esc(s.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(domain)}</a></div>
-          <div class="stats">Ultimo cambiamento: <b>${s.last_change ? ago(s.last_change) : "nessuno"}</b> · ${s.changes || 0} in totale · controllata ${ago(s.last_check)}</div>
-        </div>
-        ${badge}
-      </div>
-      <div class="hist"></div>
-    </div>`;
+    const fresh = s.last_change && Date.now() - new Date(s.last_change) < 864e5;
+    const cls = !s.ok ? "err" : fresh ? "new" : "";
+    const sub = !s.ok ? "Non raggiungibile" : s.last_change ? "Cambiata " + ago(s.last_change) : "Nessun cambiamento";
+    return `<div class="item" id="${s.id}"><div class="row">
+      <span class="dot ${cls}"></span>
+      <div class="txt"><div class="name">${esc(s.name)}</div><div class="sub ${cls}">${esc(sub)}</div></div>
+      <a class="open-link" href="${esc(s.url)}" target="_blank" rel="noopener" title="Apri la pagina" onclick="event.stopPropagation()">↗</a>
+    </div><div class="hist"></div></div>`;
   }).join("");
-  list.querySelectorAll(".row").forEach(r => r.addEventListener("click", () => toggle(r.parentElement, r.dataset.id)));
-  const target = location.hash.slice(1);
-  if (target && document.getElementById(target)) {
-    const c = document.getElementById(target); toggle(c, target); c.scrollIntoView({behavior: "smooth"});
-  }
+  list.querySelectorAll(".row").forEach(r => r.addEventListener("click", () => toggle(r.parentElement)));
+  const t = document.getElementById(location.hash.slice(1));
+  if (t && !t.classList.contains("open")) { toggle(t); t.scrollIntoView({behavior:"smooth"}); }
 }
 load();
-setInterval(() => { if (!document.querySelector(".card.open")) load(); }, 5 * 60 * 1000);
+setInterval(() => { if (!document.querySelector(".item.open")) load(); }, 300000);
 </script>
 </body>
 </html>
