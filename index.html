@@ -51,6 +51,8 @@
   .hint { font-size:12.5px; color:var(--muted); margin:4px 0 10px; min-height:19px; }
   .badge { font-size:11px; padding:1px 7px; border-radius:99px; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); margin-left:6px; vertical-align:1px; }
   .domain { font-size:12px; color:var(--muted); }
+  .group { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); padding:18px 2px 8px; letter-spacing:.02em; }
+  .group:first-child { padding-top:4px; }
   .prev { font-size:12.5px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .prev.a { color:var(--add-ink); } .prev.r { color:var(--rem-ink); }
   .more { font-size:12px; color:var(--muted); }
@@ -131,23 +133,27 @@ async function load() {
   const sites = (st.sites || []).sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
   const list = document.getElementById("list");
   if (!sites.length) { list.innerHTML = '<div class="item"><div class="row"><span class="none">Nessuna pagina. Scrivi al bot <code>/add https://…</code></span></div></div>'; return; }
-  list.innerHTML = sites.map(s => {
+  const dom = s => { try { return new URL(s.url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  const groups = {};
+  sites.forEach(s => (groups[dom(s)] ||= []).push(s));   // l'ordine segue il cambiamento più recente
+  const row = s => {
     const fresh = s.last_change && Date.now() - new Date(s.last_change) < 864e5;
     const cls = !s.ok ? "err" : fresh ? "new" : "";
-    let domain = ""; try { domain = new URL(s.url).hostname.replace(/^www\./, ""); } catch {}
     const since = s.first_seen ? " dal " + new Date(s.first_seen).toLocaleDateString("it-IT", {day:"numeric", month:"short"}) : "";
-    const sub = !s.ok ? "non raggiungibile" : s.last_change ? ago(s.last_change) : "nessun cambiamento" + since;
+    const sub = !s.ok ? "non raggiungibile" : s.last_change ? "cambiata " + ago(s.last_change) : "nessun cambiamento" + since;
     const prev = s.ok && s.last_change && s.preview
       ? `<div class="prev ${s.preview.startsWith("−") ? "r" : "a"}">${esc(s.preview)}</div>` + (s.more > 0 ? `<div class="more">e altre ${s.more} modifiche</div>` : "")
       : "";
     return `<div class="item" id="${s.id}"><div class="row">
       <span class="dot ${cls}"></span>
       <div class="txt"><div class="name">${esc(s.name)}${fresh && s.ok ? '<span class="badge">nuovo</span>' : ""}</div>
-        <div class="domain">${esc(domain)} · <span class="sub ${cls === "err" ? "err" : ""}">${esc(sub)}</span></div>${prev}</div>
+        <div class="domain"><span class="sub ${cls === "err" ? "err" : ""}">${esc(sub)}</span></div>${prev}</div>
       <a class="open-link" href="${esc(s.url)}" target="_blank" rel="noopener" title="Apri la pagina" onclick="event.stopPropagation()">↗</a>
       <button class="del" title="Smetti di controllare" data-url="${esc(s.url)}" data-name="${esc(s.name)}">✕</button>
     </div><div class="hist"></div></div>`;
-  }).join("");
+  };
+  list.innerHTML = Object.entries(groups).map(([d, items]) =>
+    `<div class="group"><span>${esc(d)}</span><span>${items.length}</span></div>` + items.map(row).join("")).join("");
   list.querySelectorAll(".del").forEach(b => b.addEventListener("click", e => {
     e.stopPropagation();
     if (!b.classList.contains("confirm")) {
