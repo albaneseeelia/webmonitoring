@@ -14,5 +14,8 @@
       "chat": 249475512,
       "ok": true
     }
+  ],
+  "tg_errors": [
+    "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
   ]
 }
