@@ -107,6 +107,7 @@ def save_sites(sites):
 
 # ---------------------------------------------------------------- Telegram
 
+SENT = []       # esito degli ultimi invii (solo chat e ok/errore), per diagnosi
 TG_ERRORS = []  # errori di Telegram di questo giro, salvati in state.json per capire i problemi
 
 
@@ -123,6 +124,7 @@ def tg(method, **params):
         return res
     except Exception as e:  # rete instabile: non deve bloccare i controlli
         print(f"[telegram] {method} fallito: {e}", file=sys.stderr)
+        TG_ERRORS.append(f"{method}: {e.__class__.__name__} {str(e)[:200]}")
         return None
 
 
@@ -141,7 +143,9 @@ def send(chat_id, text, keyboard=False):
     params = dict(chat_id=chat_id, text=text, parse_mode="HTML", disable_web_page_preview=True)
     if keyboard:
         params["reply_markup"] = KEYBOARD
-    return tg("sendMessage", **params)
+    res = tg("sendMessage", **params)
+    SENT.append({"time": now(), "chat": chat_id, "ok": bool(res and res.get("ok"))})
+    return res
 
 
 def broadcast(state, text):
@@ -514,6 +518,8 @@ def main():
             state["bot"] = me["result"]["username"]
 
     state.pop("last_updates", None)  # pulizia della diagnosi temporanea
+    if SENT:
+        state["last_sends"] = (SENT + state.get("last_sends", []))[:10]
     if TG_ERRORS:
         state["tg_errors"] = (TG_ERRORS + state.get("tg_errors", []))[:10]
     save_json(STATE_FILE, state)
