@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-10T20:38:34+00:00",
+  "updated": "2026-12-10T21:08:04+00:00",
   "bot": "WebMonitoring_AutoBot",
   "repo": "albaneseeelia/webmonitoring",
   "subscribers": 2,
@@ -9,7 +9,7 @@
       "changes": 0,
       "name": "Bandi UniFe",
       "url": "https://www.unife.it/it/corsi/formazione-insegnanti/iscriversi/percorsi-di-abilitazione-insegnanti-30-60-36-cfu/bandi-avvisi-abilitazione-insegnanti",
-      "last_check": "2026-12-10T20:38:28+00:00",
+      "last_check": "2026-12-10T21:07:58+00:00",
       "ok": true,
       "error": null,
       "first_seen": "2026-12-09T15:45:59+00:00"
@@ -19,7 +19,7 @@
       "changes": 0,
       "name": "Percorsi formativi abilitanti 30, 36, 60 CFU",
       "url": "https://corsiemaster.uniecampus.it/percorsi-formativi-cfu.asp?adsmonitorid=122293&gad_source=1&gad_campaignid=18884144788&gclid=CjwKCAiAuOnYBhA1EiwAH9Hv_MMBQAzuO6t1rv9x_BTOwsMhkb6JaL00dvYW-vAO87LjTAEzEQXK7hoCxuUQAvD_BwE#formazione-iniziale",
-      "last_check": "2026-12-10T20:38:33+00:00",
+      "last_check": "2026-12-10T21:08:03+00:00",
       "ok": true,
       "error": null,
       "first_seen": "2026-12-10T20:06:40+00:00"
