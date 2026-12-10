@@ -221,13 +221,6 @@ def handle_commands(state, sites):
             continue
         chat = msg["chat"]["id"]
         private = msg["chat"].get("type") == "private"
-        # diagnosi temporanea: cosa arriva al bot (chi e prime parole)
-        kind = next((k for k in ("text",) + MEDIA_KEYS if k in msg), "altro")
-        state.setdefault("last_updates", []).insert(0, {
-            "time": now(), "chat": chat, "type": msg["chat"].get("type"),
-            "name": (msg.get("from") or {}).get("first_name", ""), "kind": kind,
-            "text": msg.get("text", "")[:40]})
-        state["last_updates"] = state["last_updates"][:10]
         text = msg.get("text", "").strip()
         text = BUTTONS.get(text, text)          # pulsanti fissi -> comandi
         if not text.startswith("/") and re.match(r"^https?://", text):
@@ -520,6 +513,7 @@ def main():
         if me and me.get("ok"):
             state["bot"] = me["result"]["username"]
 
+    state.pop("last_updates", None)  # pulizia della diagnosi temporanea
     if TG_ERRORS:
         state["tg_errors"] = (TG_ERRORS + state.get("tg_errors", []))[:10]
     save_json(STATE_FILE, state)
