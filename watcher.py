@@ -107,12 +107,20 @@ def save_sites(sites):
 
 # ---------------------------------------------------------------- Telegram
 
+TG_ERRORS = []  # errori di Telegram di questo giro, salvati in state.json per capire i problemi
+
+
 def tg(method, **params):
     if not TOKEN:
         return None
     try:
         r = requests.post(f"https://api.telegram.org/bot{TOKEN}/{method}", json=params, timeout=30)
-        return r.json()
+        res = r.json()
+        if not res.get("ok"):
+            err = f"{method}: {res.get('error_code')} {res.get('description')}"
+            print(f"[telegram] {err}", file=sys.stderr)
+            TG_ERRORS.append(err[:300])
+        return res
     except Exception as e:  # rete instabile: non deve bloccare i controlli
         print(f"[telegram] {method} fallito: {e}", file=sys.stderr)
         return None
@@ -124,7 +132,7 @@ KEYBOARD = {"keyboard": [[{"text": "📋 Elenco"}, {"text": "🔄 Controlla ora"
                          [{"text": "🌐 Pannello"}, {"text": "❓ Aiuto"}]],
             "is_persistent": True, "resize_keyboard": True,
             "input_field_placeholder": "Usa i pulsanti qui sotto"}
-KEYBOARD_VERSION = 1
+KEYBOARD_VERSION = 2
 
 
 def send(chat_id, text, keyboard=True):
@@ -513,6 +521,8 @@ def main():
         if me and me.get("ok"):
             state["bot"] = me["result"]["username"]
 
+    if TG_ERRORS:
+        state["tg_errors"] = (TG_ERRORS + state.get("tg_errors", []))[:10]
     save_json(STATE_FILE, state)
     new_status = {"updated": now() if full else status.get("updated"), "bot": state.get("bot", ""),
                   "repo": REPO, "subscribers": len(state["chats"]), "sites": entries}
