@@ -13,6 +13,16 @@
       "ok": true,
       "error": null,
       "first_seen": "2026-12-09T15:45:59+00:00"
+    },
+    {
+      "id": "7888b57361",
+      "changes": 0,
+      "name": "Percorsi formativi abilitanti 30, 36, 60 CFU",
+      "url": "https://corsiemaster.uniecampus.it/percorsi-formativi-cfu.asp?adsmonitorid=122293&gad_source=1&gad_campaignid=18884144788&gclid=CjwKCAiAuOnYBhA1EiwAH9Hv_MMBQAzuO6t1rv9x_BTOwsMhkb6JaL00dvYW-vAO87LjTAEzEQXK7hoCxuUQAvD_BwE#formazione-iniziale",
+      "last_check": "2026-12-10T20:06:39+00:00",
+      "ok": true,
+      "error": null,
+      "first_seen": "2026-12-10T20:06:40+00:00"
     }
   ]
 }

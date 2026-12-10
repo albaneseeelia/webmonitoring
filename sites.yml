@@ -14,3 +14,5 @@ sites:
   ignore:
   - Copyright
   - Rettrice
+- url: https://corsiemaster.uniecampus.it/percorsi-formativi-cfu.asp?adsmonitorid=122293&gad_source=1&gad_campaignid=18884144788&gclid=CjwKCAiAuOnYBhA1EiwAH9Hv_MMBQAzuO6t1rv9x_BTOwsMhkb6JaL00dvYW-vAO87LjTAEzEQXK7hoCxuUQAvD_BwE#formazione-iniziale
+  name: Percorsi formativi abilitanti 30, 36, 60 CFU
