@@ -4,7 +4,17 @@
   ],
   "errors": {},
   "bot": "WebMonitoring_AutoBot",
-  "offset": 295554793,
+  "offset": 295554794,
   "menu_version": 4,
-  "keyboard_version": 0
+  "keyboard_version": 0,
+  "last_updates": [
+    {
+      "time": "2026-12-10T13:34:58+00:00",
+      "chat": 249475512,
+      "type": "private",
+      "name": "Elia",
+      "kind": "text",
+      "text": "/list"
+    }
+  ]
 }
