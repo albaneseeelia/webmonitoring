@@ -118,11 +118,22 @@ def tg(method, **params):
         return None
 
 
-def send(chat_id, text):
+# Pulsanti fissi sotto il campo di scrittura
+BUTTONS = {"📋 Elenco": "/list", "🔄 Controlla ora": "/check", "🌐 Pannello": "/panel", "❓ Aiuto": "/help"}
+KEYBOARD = {"keyboard": [[{"text": "📋 Elenco"}, {"text": "🔄 Controlla ora"}],
+                         [{"text": "🌐 Pannello"}, {"text": "❓ Aiuto"}]],
+            "is_persistent": True, "resize_keyboard": True,
+            "input_field_placeholder": "Usa i pulsanti qui sotto"}
+KEYBOARD_VERSION = 1
+
+
+def send(chat_id, text, keyboard=True):
     if len(text) > 4000:
         text = text[:3990] + "\n…"
-    return tg("sendMessage", chat_id=chat_id, text=text, parse_mode="HTML",
-              disable_web_page_preview=True)
+    params = dict(chat_id=chat_id, text=text, parse_mode="HTML", disable_web_page_preview=True)
+    if keyboard:
+        params["reply_markup"] = KEYBOARD
+    return tg("sendMessage", **params)
 
 
 def broadcast(state, text):
@@ -136,6 +147,16 @@ def broadcast(state, text):
             state["chats"].remove(chat)
 
 
+ONLY_MENU = (
+    "Uso solo i comandi del menu 🙂\n\n"
+    "📋 <b>Elenco</b> – pagine controllate\n"
+    "🔄 <b>Controlla ora</b> – controllo immediato\n"
+    "➕ <b>/add</b> <i>link</i> – aggiungi una pagina\n"
+    "❓ <b>Aiuto</b> – tutti i comandi"
+)
+MEDIA_KEYS = ("voice", "audio", "photo", "document", "video", "video_note", "sticker",
+              "animation", "contact", "location", "venue", "poll", "dice")
+
 HELP = (
     "<b>Comandi</b>\n"
     "/add <i>link</i> <i>nome</i> — aggiungi una pagina da controllare\n"
@@ -144,18 +165,20 @@ HELP = (
     "/check — controlla subito tutte le pagine\n"
     "/stop — non ricevere più notifiche in questa chat\n"
     "/start — ricevi le notifiche in questa chat\n"
+    "/panel — link al pannello web\n"
     "/help — mostra questa legenda\n\n"
     "<i>Esempio:</i> /add https://www.sito.it/pagina Nome della pagina\n"
     "<i>Le pagine vengono controllate ogni 30 minuti; i comandi ricevono risposta entro un minuto.</i>"
 )
 
 
-MENU_VERSION = 2
+MENU_VERSION = 3
 MENU = [
     {"command": "add", "description": "Aggiungi una pagina: /add link nome"},
     {"command": "list", "description": "Elenco delle pagine controllate"},
     {"command": "remove", "description": "Togli una pagina: /remove numero"},
     {"command": "check", "description": "Controlla subito tutte le pagine"},
+    {"command": "panel", "description": "Link al pannello web"},
     {"command": "help", "description": "Mostra la legenda dei comandi"},
     {"command": "start", "description": "Ricevi le notifiche in questa chat"},
     {"command": "stop", "description": "Smetti di ricevere le notifiche"},
@@ -188,12 +211,19 @@ def handle_commands(state, sites):
     for upd in res.get("result", []):
         state["offset"] = upd["update_id"] + 1
         msg = upd.get("message") or upd.get("channel_post")
-        text = (msg or {}).get("text", "").strip()
+        if not msg or (msg.get("from") or {}).get("is_bot"):
+            continue
+        chat = msg["chat"]["id"]
+        private = msg["chat"].get("type") == "private"
+        text = msg.get("text", "").strip()
+        text = BUTTONS.get(text, text)          # pulsanti fissi -> comandi
         if not text.startswith("/") and re.match(r"^https?://", text):
             text = "/add " + text   # basta incollare un link
         if not text.startswith("/"):
+            # vocali, foto, file, testo libero: non li uso, ma lo dico
+            if private and (text or any(k in msg for k in MEDIA_KEYS)):
+                send(chat, ONLY_MENU)
             continue
-        chat = msg["chat"]["id"]
         cmd, _, arg = text.partition(" ")
         cmd = cmd.split("@")[0].lower()
         arg = arg.strip()
@@ -211,6 +241,9 @@ def handle_commands(state, sites):
         elif cmd == "/check":
             state["force_check"] = True
             send(chat, "🔄 Controllo tutte le pagine adesso.")
+        elif cmd == "/panel":
+            link = dashboard_url()
+            send(chat, f"🌐 Pannello: {link}" if link else "Il pannello non è ancora disponibile.")
         elif cmd == "/help":
             send(chat, HELP)
         elif cmd == "/list":
@@ -245,6 +278,9 @@ def handle_commands(state, sites):
             sites.remove(target)
             sites_changed = True
             send(chat, f"🗑 Non controllo più <b>{escape(target['name'])}</b>")
+        else:
+            if private:
+                send(chat, ONLY_MENU)
     return sites_changed
 
 
@@ -458,6 +494,13 @@ def main():
             if f.stem not in alive:
                 f.unlink()
     state["errors"] = {k: v for k, v in state["errors"].items() if k in alive}
+
+    # una volta sola: mostra i nuovi pulsanti a chi è già iscritto
+    if TOKEN and state.get("keyboard_version") != KEYBOARD_VERSION:
+        for chat in state["chats"]:
+            send(chat, "✨ Novità: ora puoi usare i pulsanti qui sotto.\n"
+                       "Vocali, foto e file non vengono letti.")
+        state["keyboard_version"] = KEYBOARD_VERSION
 
     # menu comandi di Telegram (pulsante "Menu" e lista che appare scrivendo "/")
     if TOKEN and state.get("menu_version") != MENU_VERSION:
