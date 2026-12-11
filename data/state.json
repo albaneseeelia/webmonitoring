@@ -5,10 +5,15 @@
   ],
   "errors": {},
   "bot": "WebMonitoring_AutoBot",
-  "offset": 295554800,
+  "offset": 295554801,
   "menu_version": 4,
   "keyboard_version": 0,
   "last_sends": [
+    {
+      "time": "2026-12-11T09:17:41+00:00",
+      "chat": 249475512,
+      "ok": true
+    },
     {
       "time": "2026-12-11T09:16:37+00:00",
       "chat": 177737817,
