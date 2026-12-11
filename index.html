@@ -47,11 +47,11 @@
                border:1px solid var(--line); border-radius:8px; padding:9px 12px; outline:none; }
   form input:focus { border-color:var(--accent); }
   form button { font:inherit; font-size:14px; border:1px solid var(--line); background:transparent; color:var(--ink);
-                border-radius:8px; padding:0 14px; cursor:pointer; }
+                border-radius:8px; padding:0; width:42px; flex:none; font-size:22px; line-height:1; font-weight:300; cursor:pointer; }
   .hint { font-size:12.5px; color:var(--muted); margin:4px 0 10px; min-height:19px; }
   .badge { font-size:11px; padding:1px 7px; border-radius:99px; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); margin-left:6px; vertical-align:1px; }
   .domain { font-size:12px; color:var(--muted); }
-  .group { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); padding:18px 2px 8px; letter-spacing:.02em; }
+  .group { display:flex; justify-content:space-between; font-size:12px; color:var(--accent); padding:18px 2px 8px; letter-spacing:.02em; }
   .group:first-child { padding-top:4px; }
   .prev { font-size:12.5px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .prev.a { color:var(--add-ink); } .prev.r { color:var(--rem-ink); }
@@ -67,6 +67,9 @@
     form button:hover { border-color:var(--accent); color:var(--accent); }
   }
   .del.confirm { color:var(--err); opacity:1; font-size:12.5px; }
+  .meta { font-size:12.5px; color:var(--muted); margin-top:2px; }
+  .meta a { color:inherit; }
+  header { align-items:flex-start !important; }
   footer { border-top:1px solid var(--line); padding-top:14px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   footer a { color:inherit; }
   code { font-size:12px; }
@@ -75,7 +78,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Web Monitoring</h1>
+    <div><h1>Web Monitoring</h1><div class="meta" id="meta">Caricamento…</div></div>
     <a class="tg" id="tg" href="#" target="_blank" rel="noopener" style="display:none">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l-4 4l6 6l4-16l-18 7l4 2l2 6l3-4"/></svg>
       Notifiche
@@ -83,13 +86,10 @@
   </header>
   <form id="add" autocomplete="off">
     <input id="url" type="text" inputmode="url" placeholder="Incolla un link" required>
-    <button type="submit">Aggiungi ↗</button>
+    <button type="submit" aria-label="Aggiungi" title="Aggiungi">+</button>
   </form>
   <p class="hint" id="hint"></p>
   <div id="list"></div>
-  <footer>
-    <span id="meta">Caricamento…</span>
-  </footer>
 </div>
 <script>
 let base = "data/", repo = "";
@@ -127,7 +127,7 @@ async function load() {
   if (!st) { meta.textContent = "Nessun controllo ancora."; return; }
   botName = st.bot ? "@" + st.bot : "";
   if (st.bot) { const t = document.getElementById("tg"); t.href = "https://t.me/" + st.bot; t.style.display = ""; }
-  meta.innerHTML = "Controllato " + ago(st.updated) + (st.bot ? ` · <a href="#" id="checkNow">controlla ora</a>` : "");
+  meta.innerHTML = "Aggiornato " + ago(st.updated) + (st.bot ? ` · <a href="#" id="checkNow">aggiorna ora</a>` : "");
   const cn = document.getElementById("checkNow");
   if (cn) cn.addEventListener("click", e => { e.preventDefault(); sendToBot("/check"); setHint("Premi Invia su Telegram per controllare subito."); });
   const sites = (st.sites || []).sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
