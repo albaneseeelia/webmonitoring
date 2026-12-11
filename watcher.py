@@ -211,6 +211,56 @@ def page_title(url):
     return urlparse(url).netloc
 
 
+# ---------------------------------------------------------------- comandi dal pannello web
+# Il pannello lascia un segnale su ntfy.sh (servizio pubblico, nessun account).
+# Il nome del canale è anche in index.html: chi lo conosce può mandare comandi,
+# quindi: limite di azioni all'ora, tetto di pagine e avviso Telegram per ogni modifica.
+NTFY_TOPIC = "webmonitoring-6486def06e09551e"
+MAX_PANEL_ACTIONS_PER_HOUR = 20
+MAX_SITES = 30
+
+
+def handle_panel(state, sites):
+    try:
+        since = state.get("ntfy_since", "12h")
+        r = requests.get(f"https://ntfy.sh/{NTFY_TOPIC}/json", params={"poll": "1", "since": since}, timeout=20)
+        events = [json.loads(l) for l in r.text.splitlines() if l.strip()]
+    except Exception as e:
+        print(f"[pannello] ntfy non raggiungibile: {e}", file=sys.stderr)
+        return False
+    recent = [t for t in state.get("panel_actions", []) if minutes_since(t) < 60]
+    changed = False
+    for ev in events:
+        if ev.get("event") != "message":
+            continue
+        state["ntfy_since"] = ev["id"]
+        try:
+            cmd = json.loads(ev.get("message", ""))
+        except json.JSONDecodeError:
+            continue
+        action, url = cmd.get("action"), str(cmd.get("url", "")).strip()
+        if len(recent) >= MAX_PANEL_ACTIONS_PER_HOUR:
+            print("[pannello] troppe azioni nell'ultima ora, ignoro")
+            continue
+        recent.append(now())
+        if action == "check":
+            state["force_check"] = True
+        elif action == "add" and re.match(r"^https?://\S+\.\S+$", url) and len(url) < 1000:
+            if any(s["url"] == url for s in sites) or len(sites) >= MAX_SITES:
+                continue
+            site = {"url": url, "name": page_title(url), "id": site_id(url)}
+            sites.append(site)
+            changed = True  # l'avviso "👀 Inizio a tenere d'occhio…" arriva al primo controllo
+        elif action == "remove":
+            target = next((s for s in sites if s["url"] == url), None)
+            if target:
+                sites.remove(target)
+                changed = True
+                broadcast(state, f"🗑 Tolta dal pannello: <b>{escape(target['name'])}</b>")
+    state["panel_actions"] = recent
+    return changed
+
+
 def handle_commands(state, sites):
     """Legge i messaggi arrivati al bot dall'ultimo controllo ed esegue i comandi."""
     res = tg("getUpdates", offset=state.get("offset", 0), timeout=0,
@@ -479,7 +529,9 @@ def main():
     old_entries = {e["id"]: e for e in status.get("sites", [])}
 
     sites = load_sites()
-    if handle_commands(state, sites):
+    changed = handle_commands(state, sites)
+    changed = handle_panel(state, sites) or changed
+    if changed:
         save_sites(sites)
 
     full = state.pop("force_check", False) or minutes_since(status.get("updated")) >= CHECK_EVERY_MIN - 1

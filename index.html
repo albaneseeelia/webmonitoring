@@ -71,6 +71,8 @@
   .meta a { color:inherit; }
   .refresh { display:inline-flex; vertical-align:-3px; margin-left:4px; padding:2px; color:var(--accent) !important; }
   .refresh svg { width:15px; height:15px; }
+  .refresh.spin svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   header { align-items:flex-start !important; }
   footer { border-top:1px solid var(--line); padding-top:14px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   footer a { color:inherit; }
@@ -100,6 +102,32 @@ if (location.hostname.endsWith(".github.io")) {
   base = `https://raw.githubusercontent.com/${repo}/main/data/`;
 }
 const get = f => fetch(base + f + "?t=" + Date.now(), {cache:"no-store"}).then(r => r.ok ? r.json() : null).catch(() => null);
+async function getStatus() {
+  if (!repo) return get("status.json");
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/contents/data/status.json?ref=main&t=${Date.now()}`,
+                          {headers: {Accept: "application/vnd.github.raw+json"}, cache: "no-store"});
+    if (r.ok) return await r.json();
+  } catch {}
+  return get("status.json");
+}
+const NTFY = "https://ntfy.sh/webmonitoring-6486def06e09551e";
+async function panelSend(action, url, fallbackMsg) {
+  try {
+    const r = await fetch(NTFY, {method: "POST", body: JSON.stringify({action, url})});
+    if (!r.ok) throw 0;
+    return true;
+  } catch { sendToBot(fallbackMsg); return false; }   // ripiego: Telegram
+}
+async function waitFor(pred, onDone, onTimeout) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 240000) {
+    await new Promise(r => setTimeout(r, 15000));
+    const st = await getStatus();
+    if (st && pred(st)) { await load(st); onDone(); return; }
+  }
+  onTimeout();
+}
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function ago(iso) {
   const s = (Date.now() - new Date(iso)) / 1000;
@@ -123,15 +151,25 @@ async function toggle(item) {
     ${c.removed.map(l => `<div class="ln r">${esc(l)}</div>`).join("")}</div>`).join("");
 }
 
-async function load() {
-  const st = await get("status.json");
+let lastStatus = null;
+async function load(pre) {
+  const st = pre || await getStatus();
+  lastStatus = st;
   const meta = document.getElementById("meta");
   if (!st) { meta.textContent = "Nessun controllo ancora."; return; }
   botName = st.bot ? "@" + st.bot : "";
   if (st.bot) { const t = document.getElementById("tg"); t.href = "https://t.me/" + st.bot; t.style.display = ""; }
   meta.innerHTML = "Aggiornato " + ago(st.updated) + (st.bot ? ` <a href="#" id="checkNow" class="refresh" title="Aggiorna ora" aria-label="Aggiorna ora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></a>` : "");
   const cn = document.getElementById("checkNow");
-  if (cn) cn.addEventListener("click", e => { e.preventDefault(); sendToBot("/check"); setHint("Premi Invia su Telegram per controllare subito."); });
+  if (cn) cn.addEventListener("click", async e => {
+    e.preventDefault();
+    if (cn.classList.contains("spin")) return;
+    const before = st.updated;
+    if (!await panelSend("check", "", "/check")) { setHint("Premi Invia su Telegram per controllare subito."); return; }
+    cn.classList.add("spin"); setHint("Aggiornamento in corso…", false, true);
+    waitFor(x => x.updated !== before, () => setHint("Aggiornato ✓"),
+            () => { document.getElementById("checkNow")?.classList.remove("spin"); setHint("Ci vuole più del solito: ricarica tra qualche minuto."); });
+  });
   const sites = (st.sites || []).sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
   const list = document.getElementById("list");
   if (!sites.length) { list.innerHTML = '<div class="item"><div class="row"><span class="none">Nessuna pagina. Scrivi al bot <code>/add https://…</code></span></div></div>'; return; }
@@ -165,8 +203,13 @@ async function load() {
       return;
     }
     clearTimeout(b._t); b.classList.remove("confirm"); b.textContent = "✕";
-    sendToBot("/remove " + b.dataset.url);
-    setHint("Premi Invia su Telegram per toglierla.");
+    const url = b.dataset.url, item = b.closest(".item");
+    panelSend("remove", url, "/remove " + url).then(ok => {
+      if (!ok) { setHint("Premi Invia su Telegram per toglierla."); return; }
+      item.style.opacity = .4; setHint("Rimozione in corso…", false, true);
+      waitFor(x => !(x.sites || []).some(s => s.url === url), () => setHint("Pagina tolta ✓"),
+              () => setHint("Ci vuole più del solito: ricarica tra qualche minuto."));
+    });
   }));
   list.querySelectorAll(".row").forEach(r => r.addEventListener("click", () => toggle(r.parentElement)));
   const t = document.getElementById(location.hash.slice(1));
@@ -175,11 +218,11 @@ async function load() {
 let botName = "";
 const DEFAULT_HINT = "";
 let hintTimer;
-function setHint(html, isErr) {
+function setHint(html, isErr, keep) {
   const h = document.getElementById("hint");
   h.innerHTML = html; h.className = isErr ? "hint err" : "hint";
   clearTimeout(hintTimer);
-  if (html !== DEFAULT_HINT) hintTimer = setTimeout(() => setHint(DEFAULT_HINT), 6000);
+  if (html !== DEFAULT_HINT && !keep) hintTimer = setTimeout(() => setHint(DEFAULT_HINT), 6000);
 }
 function sendToBot(msg) {
   const target = botName
@@ -193,9 +236,13 @@ document.getElementById("add").addEventListener("submit", e => {
   let link = input.value.trim();
   if (link && !/^https?:\/\//i.test(link)) link = "https://" + link;
   try { if (!new URL(link).hostname.includes(".")) throw 0; } catch { setHint("Questo non sembra un link valido.", true); return; }
-  const msg = "/add " + link;
-  sendToBot(msg);
-  setHint("Premi Invia su Telegram. Comparirà qui a breve."); input.value = "";
+  input.value = "";
+  panelSend("add", link, "/add " + link).then(ok => {
+    if (!ok) { setHint("Premi Invia su Telegram. Comparirà qui a breve."); return; }
+    setHint("Aggiunta in corso…", false, true);
+    waitFor(x => (x.sites || []).some(s => s.url === link && s.last_check), () => setHint("Pagina aggiunta ✓"),
+            () => setHint("Ci vuole più del solito: ricarica tra qualche minuto."));
+  });
 });
 document.getElementById("url").addEventListener("input", () => {
   if (document.getElementById("hint").classList.contains("err")) setHint(DEFAULT_HINT);
