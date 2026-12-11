@@ -17,5 +17,6 @@
   ],
   "tg_errors": [
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
-  ]
+  ],
+  "panel_actions": []
 }
