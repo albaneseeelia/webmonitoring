@@ -37,8 +37,6 @@
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
   ],
-  "panel_actions": [
-    "2026-12-11T09:16:32+00:00"
-  ],
+  "panel_actions": [],
   "ntfy_since": "O5Q7tUY5xb3Z"
 }
