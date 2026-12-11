@@ -23,16 +23,6 @@
       "ok": true,
       "error": null,
       "first_seen": "2026-12-10T20:06:40+00:00"
-    },
-    {
-      "id": "99b5702b4c",
-      "changes": 0,
-      "name": "Comunicati",
-      "url": "https://www.mim.gov.it/web/guest/comunicati",
-      "last_check": "2026-12-11T14:59:50+00:00",
-      "ok": true,
-      "error": null,
-      "first_seen": "2026-12-11T09:16:37+00:00"
     }
   ]
 }
