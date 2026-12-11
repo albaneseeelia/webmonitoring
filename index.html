@@ -151,7 +151,7 @@ async function toggle(item) {
     ${c.removed.map(l => `<div class="ln r">${esc(l)}</div>`).join("")}</div>`).join("");
 }
 
-let lastStatus = null;
+let lastStatus = null, refreshing = false;
 async function load(pre) {
   const st = pre || await getStatus();
   lastStatus = st;
@@ -159,16 +159,18 @@ async function load(pre) {
   if (!st) { meta.textContent = "Nessun controllo ancora."; return; }
   botName = st.bot ? "@" + st.bot : "";
   if (st.bot) { const t = document.getElementById("tg"); t.href = "https://t.me/" + st.bot; t.style.display = ""; }
-  meta.innerHTML = "Aggiornato " + ago(st.updated) + (st.bot ? ` <a href="#" id="checkNow" class="refresh" title="Aggiorna ora" aria-label="Aggiorna ora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></a>` : "");
+  meta.innerHTML = `<span id="metaText">Aggiornato ${ago(st.updated)}</span>` + (st.bot ? ` <a href="#" id="checkNow" class="refresh" title="Aggiorna ora" aria-label="Aggiorna ora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></a>` : "");
   const cn = document.getElementById("checkNow");
   if (cn) cn.addEventListener("click", async e => {
     e.preventDefault();
     if (cn.classList.contains("spin")) return;
     const before = st.updated;
     if (!await panelSend("check", "", "/check")) { setHint("Premi Invia su Telegram per controllare subito."); return; }
-    cn.classList.add("spin"); setHint("Aggiornamento in corso…", false, true);
-    waitFor(x => x.updated !== before, () => setHint("Aggiornato"),
-            () => { document.getElementById("checkNow")?.classList.remove("spin"); setHint("Ci vuole più del solito: ricarica tra qualche minuto."); });
+    cn.classList.add("spin"); refreshing = true;
+    document.getElementById("metaText").textContent = "Aggiornamento in corso";
+    waitFor(x => x.updated !== before, () => { refreshing = false; },
+            () => { refreshing = false; document.getElementById("checkNow")?.classList.remove("spin");
+                    document.getElementById("metaText").textContent = "Aggiornamento non riuscito, riprova"; });
   });
   const sites = (st.sites || []).sort((a, b) => (b.last_change || "").localeCompare(a.last_change || ""));
   const list = document.getElementById("list");
@@ -248,7 +250,7 @@ document.getElementById("url").addEventListener("input", () => {
   if (document.getElementById("hint").classList.contains("err")) setHint(DEFAULT_HINT);
 });
 load();
-setInterval(() => { if (!document.querySelector(".item.open")) load(); }, 300000);
+setInterval(() => { if (!document.querySelector(".item.open") && !refreshing) load(); }, 300000);
 </script>
 </body>
 </html>
