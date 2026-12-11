@@ -10,6 +10,16 @@
   "keyboard_version": 0,
   "last_sends": [
     {
+      "time": "2026-12-11T09:16:37+00:00",
+      "chat": 177737817,
+      "ok": true
+    },
+    {
+      "time": "2026-12-11T09:16:38+00:00",
+      "chat": 249475512,
+      "ok": true
+    },
+    {
       "time": "2026-12-10T20:13:09+00:00",
       "chat": 249475512,
       "ok": true
@@ -20,6 +30,8 @@
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
   ],
-  "panel_actions": [],
-  "ntfy_since": "0PTb0lucceqK"
+  "panel_actions": [
+    "2026-12-11T09:16:32+00:00"
+  ],
+  "ntfy_since": "O5Q7tUY5xb3Z"
 }
