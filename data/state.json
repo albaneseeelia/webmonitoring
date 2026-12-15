@@ -4,13 +4,23 @@
     249475512
   ],
   "errors": {
-    "25c2083561": 2
+    "25c2083561": 3
   },
   "bot": "WebMonitoring_AutoBot",
   "offset": 295554801,
   "menu_version": 4,
   "keyboard_version": 0,
   "last_sends": [
+    {
+      "time": "2026-12-15T15:05:05+00:00",
+      "chat": 177737817,
+      "ok": true
+    },
+    {
+      "time": "2026-12-15T15:05:05+00:00",
+      "chat": 249475512,
+      "ok": true
+    },
     {
       "time": "2026-12-11T15:15:13+00:00",
       "chat": 177737817,
