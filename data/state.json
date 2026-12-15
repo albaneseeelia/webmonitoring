@@ -64,8 +64,6 @@
     "getUpdates: ConnectionError HTTPSConnectionPool(host='api.telegram.org', port=443): Max retries exceeded with url: /bot9177713116:AAEHOHtermCNWpmMVGRdqcC5MrYarVbBU50/getUpdates (Caused by NewConnectionError(\"HTTPSConnection(host",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
   ],
-  "panel_actions": [
-    "2026-12-15T14:35:21+00:00"
-  ],
+  "panel_actions": [],
   "ntfy_since": "lzeKO4TyAx5v"
 }
