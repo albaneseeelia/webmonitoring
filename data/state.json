@@ -41,11 +41,11 @@
     }
   ],
   "tg_errors": [
-    "getUpdates: ConnectionError HTTPSConnectionPool(host='api.telegram.org', port=443): Max retries exceeded with url: /bot9177713116:AAEHOHtermCNWpmMVGRdqcC5MrYarVbBU50/getUpdates (Caused by NewConnectionError(\"HTTPSConnection(host",
-    "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
     "getUpdates: ConnectionError HTTPSConnectionPool(host='api.telegram.org', port=443): Max retries exceeded with url: /bot9177713116:AAEHOHtermCNWpmMVGRdqcC5MrYarVbBU50/getUpdates (Caused by NewConnectionError(\"HTTPSConnection(host",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
+    "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
+    "getUpdates: ConnectionError HTTPSConnectionPool(host='api.telegram.org', port=443): Max retries exceeded with url: /bot9177713116:AAEHOHtermCNWpmMVGRdqcC5MrYarVbBU50/getUpdates (Caused by NewConnectionError(\"HTTPSConnection(host",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
