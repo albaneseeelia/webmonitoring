@@ -3,14 +3,22 @@
     177737817,
     249475512
   ],
-  "errors": {
-    "25c2083561": 33
-  },
+  "errors": {},
   "bot": "WebMonitoring_AutoBot",
   "offset": 295554801,
   "menu_version": 4,
   "keyboard_version": 0,
   "last_sends": [
+    {
+      "time": "2026-12-16T05:54:44+00:00",
+      "chat": 177737817,
+      "ok": true
+    },
+    {
+      "time": "2026-12-16T05:54:45+00:00",
+      "chat": 249475512,
+      "ok": true
+    },
     {
       "time": "2026-12-15T15:05:05+00:00",
       "chat": 177737817,
@@ -64,6 +72,8 @@
     "getUpdates: ConnectionError HTTPSConnectionPool(host='api.telegram.org', port=443): Max retries exceeded with url: /bot9177713116:AAEHOHtermCNWpmMVGRdqcC5MrYarVbBU50/getUpdates (Caused by NewConnectionError(\"HTTPSConnection(host",
     "getUpdates: ConnectionError ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
   ],
-  "panel_actions": [],
-  "ntfy_since": "lzeKO4TyAx5v"
+  "panel_actions": [
+    "2026-12-16T05:54:44+00:00"
+  ],
+  "ntfy_since": "whjzvzv8eYPc"
 }
