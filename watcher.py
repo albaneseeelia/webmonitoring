@@ -343,7 +343,8 @@ def handle_commands(state, sites):
 EXPAND_JS = r"""
 () => {
   // Apre le sezioni a scomparsa ("+", "apri/chiudi", accordion) senza seguire link verso altre pagine.
-  document.querySelectorAll('details:not([open])').forEach(d => d.open = true);
+  const CONSENT = '[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],[id*="Cybot"],[id*="onetrust" i],[class*="onetrust" i],[id*="iubenda" i],[class*="iubenda" i],[id*="didomi" i],[class*="gdpr" i],[id*="gdpr" i],[id*="usercentrics" i]';
+  document.querySelectorAll('details:not([open])').forEach(d => { if (!d.closest(CONSENT)) d.open = true; });
   const sel = [
     '[aria-expanded="false"]', '.collapsed', '[data-toggle]', '[data-bs-toggle]',
     '[class*="accordion"]', '[class*="toggle"]', '[class*="collaps"]', '[class*="expand"]', '[class*="plus"]',
@@ -352,6 +353,7 @@ EXPAND_JS = r"""
   let n = 0;
   for (const el of document.querySelectorAll(sel)) {
     if (el.dataset.wwClicked) continue;
+    if (el.closest(CONSENT)) continue;
     const href = el.getAttribute('href');
     if (el.tagName === 'A' && href && !href.startsWith('#') && !href.startsWith('javascript')) continue;
     const txt = (el.innerText || '').trim();
@@ -415,6 +417,12 @@ def extract_lines(html, site):
     soup = BeautifulSoup(html, "html.parser")
     for t in soup(["script", "style", "noscript", "svg", "iframe", "template", "head"]):
         t.decompose()
+    # banner dei cookie / consenso: cambiano spesso e non interessano
+    consent = re.compile(r"cookie|consent|cybot|onetrust|iubenda|didomi|gdpr|usercentrics", re.I)
+    for t in soup.find_all(lambda tag: tag.name not in ("html", "body") and (
+            consent.search(tag.get("id") or "") or consent.search(" ".join(tag.get("class") or [])))):
+        if not t.decomposed:
+            t.decompose()
     for br in soup.find_all("br"):
         br.replace_with(NavigableString("\n"))
     for t in soup.find_all(BLOCK_TAGS):
@@ -520,6 +528,9 @@ def check(site, state, entry):
     SNAP_DIR.mkdir(parents=True, exist_ok=True)
     if not snap.exists():
         snap.write_text("\n".join(lines), encoding="utf-8")
+        if entry.get("first_seen"):
+            print(f"[rifatta] {site['name']}: {len(lines)} righe salvate")
+            return
         entry["first_seen"] = now()
         print(f"[nuovo] {site['name']}: {len(lines)} righe salvate")
         broadcast(state, f"👀 Inizio a tenere d'occhio <b>{escape(site['name'])}</b>. "
