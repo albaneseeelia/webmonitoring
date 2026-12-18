@@ -16,6 +16,17 @@
       "last_change": "2026-12-18T11:11:18+00:00",
       "preview": "+ Festività natalizie | Chiusura Uffici",
       "more": 1
+    },
+    {
+      "id": "9008ca901c",
+      "changes": 0,
+      "name": "Percorsi abilitanti di formazione iniziale degli insegnanti DPCM 4/8/23",
+      "url": "https://www.uniecampus.it/index.php?id=4341",
+      "last_check": "2026-12-18T20:29:14+00:00",
+      "ok": true,
+      "error": null,
+      "lines": 1280,
+      "first_seen": "2026-12-18T20:29:15+00:00"
     }
   ]
 }
