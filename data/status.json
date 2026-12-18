@@ -26,6 +26,18 @@
       "ok": true,
       "error": null,
       "first_seen": "2026-12-10T20:06:40+00:00"
+    },
+    {
+      "id": "9008ca901c",
+      "changes": 0,
+      "name": "eCampus – FAQ e tirocini",
+      "url": "https://www.uniecampus.it/index.php?id=4341",
+      "last_check": "2026-12-18T20:25:51+00:00",
+      "ok": true,
+      "error": null,
+      "lines": 34235,
+      "expanded": 32,
+      "first_seen": "2026-12-18T20:26:01+00:00"
     }
   ]
 }
