@@ -340,27 +340,63 @@ def handle_commands(state, sites):
 
 # ---------------------------------------------------------------- lettura pagine
 
+EXPAND_JS = r"""
+() => {
+  // Apre le sezioni a scomparsa ("+", "apri/chiudi", accordion) senza seguire link verso altre pagine.
+  document.querySelectorAll('details:not([open])').forEach(d => d.open = true);
+  const sel = [
+    '[aria-expanded="false"]', '.collapsed', '[data-toggle]', '[data-bs-toggle]',
+    '[class*="accordion"]', '[class*="toggle"]', '[class*="collaps"]', '[class*="expand"]', '[class*="plus"]',
+    'summary', 'button', '[role="button"]', 'a[href="#"]', 'a[href^="#"]', 'a[href^="javascript"]'
+  ].join(',');
+  let n = 0;
+  for (const el of document.querySelectorAll(sel)) {
+    if (el.dataset.wwClicked) continue;
+    const href = el.getAttribute('href');
+    if (el.tagName === 'A' && href && !href.startsWith('#') && !href.startsWith('javascript')) continue;
+    const txt = (el.innerText || '').trim();
+    const looksLikeToggle = el.matches('[aria-expanded="false"], .collapsed, [data-toggle], [data-bs-toggle], summary')
+      || /accordion|toggle|collaps|expand|plus/i.test(el.className || '') || txt === '+' || txt === '＋';
+    if (!looksLikeToggle) continue;
+    if (/cookie|accett|rifiut|login|accedi|cerca|search|menu|lingua|language/i.test(txt + ' ' + (el.className || ''))) continue;
+    el.dataset.wwClicked = '1';
+    try { el.click(); n++; } catch (e) {}
+    if (n >= 300) break;
+  }
+  return n;
+}
+"""
+
+
 def render_with_browser(url):
-    """Per i siti che costruiscono la pagina con JavaScript: apre un vero browser e
-    apre tutte le sezioni a scomparsa prima di leggere il contenuto."""
+    """Per i siti che costruiscono la pagina con JavaScript, o che caricano il contenuto
+    delle sezioni a scomparsa solo al clic: apre un vero browser, preme tutti i "+"
+    (anche quelli dentro altre sezioni, fino a 5 livelli) e poi legge la pagina."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(user_agent=UA, locale="it-IT")
         page.goto(url, wait_until="networkidle", timeout=60_000)
-        page.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
-        for el in page.query_selector_all(
-                'button[aria-expanded="false"], [role="button"][aria-expanded="false"], '
-                '.accordion-button.collapsed, [data-bs-toggle="collapse"].collapsed, '
-                '[data-toggle="collapse"].collapsed')[:150]:
+        clicks = 0
+        for _ in range(5):                      # sezioni annidate: più giri
+            n = page.evaluate(EXPAND_JS)
+            clicks += n
+            if page.url.split("#")[0] != url.split("#")[0]:   # un clic ha cambiato pagina: torno indietro
+                page.goto(url, wait_until="networkidle", timeout=60_000)
+            if not n:
+                break
             try:
-                el.click(timeout=1500)
+                page.wait_for_load_state("networkidle", timeout=8_000)
             except Exception:
                 pass
-        page.wait_for_timeout(1500)
+            page.wait_for_timeout(800)
         html = page.content()
         browser.close()
+        LAST_CLICKS[url] = clicks
         return html
+
+
+LAST_CLICKS = {}   # quante sezioni sono state aperte, per verifica
 
 
 def download(url):
@@ -476,7 +512,9 @@ def check(site, state, entry):
         return
     if state["errors"].pop(sid, 0) >= ERRORS_BEFORE_ALERT:
         broadcast(state, f"✅ <b>{escape(site['name'])}</b> è di nuovo raggiungibile.")
-    entry.update(ok=True, error=None)
+    entry.update(ok=True, error=None, lines=len(lines))
+    if site["url"] in LAST_CLICKS:
+        entry["expanded"] = LAST_CLICKS[site["url"]]
     entry.setdefault("first_seen", now())
 
     SNAP_DIR.mkdir(parents=True, exist_ok=True)
