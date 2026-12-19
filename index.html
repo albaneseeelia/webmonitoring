@@ -152,6 +152,22 @@ async function toggle(item) {
 }
 
 let lastStatus = null, refreshing = false;
+// "nuovo" si vede una sola volta per dispositivo: ricordo i cambiamenti già mostrati
+const SEEN_KEY = "wm-seen";
+function readSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch { return {}; } }
+const seenAtOpen = readSeen();          // com'era all'apertura: vale per tutta la visita
+function markSeen(sites) {
+  try {
+    const seen = readSeen();
+    sites.forEach(s => { if (s.last_change) seen[s.id] = s.last_change; });
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+  } catch {}
+}
+function isNew(s) {
+  if (!s.last_change) return false;
+  if (s.id in seenAtOpen) return seenAtOpen[s.id] !== s.last_change;
+  return Date.now() - new Date(s.last_change) < 864e5;   // primo accesso da questo dispositivo: solo ultime 24 ore
+}
 async function load(pre) {
   const st = pre || await getStatus();
   lastStatus = st;
@@ -179,7 +195,7 @@ async function load(pre) {
   const groups = {};
   sites.forEach(s => (groups[dom(s)] ||= []).push(s));   // l'ordine segue il cambiamento più recente
   const row = s => {
-    const fresh = s.last_change && Date.now() - new Date(s.last_change) < 864e5;
+    const fresh = isNew(s);
     const cls = !s.ok ? "err" : fresh ? "new" : "";
     const since = s.first_seen ? " dal " + new Date(s.first_seen).toLocaleDateString("it-IT", {day:"numeric", month:"short"}) : "";
     const sub = !s.ok ? "non raggiungibile" : s.last_change ? "cambiata " + ago(s.last_change) : "nessun cambiamento" + since;
@@ -196,6 +212,7 @@ async function load(pre) {
   };
   list.innerHTML = Object.entries(groups).map(([d, items]) =>
     `<div class="group"><span>${esc(d)}</span><span>${items.length}</span></div>` + items.map(row).join("")).join("");
+  markSeen(sites);
   list.querySelectorAll(".del").forEach(b => b.addEventListener("click", e => {
     e.stopPropagation();
     if (!b.classList.contains("confirm")) {
